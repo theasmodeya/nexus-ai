@@ -1,0 +1,15 @@
+{
+  "id": "hello-commands",
+  "name": "Привет-команды",
+  "version": "0.1.0",
+  "description": "Ещё один пример: добавляет быстрые команды в обычный чат.",
+  "author": "Nexus AI Examples",
+  "permissions": ["commands"],
+  "contributes": {
+    "commands": [
+      { "id": "explain-simple", "title": "Объясни как для новичка", "prompt": "Объясни простыми словами, как для новичка, без заумных терминов", "target": "chat" },
+      { "id": "make-plan", "title": "Составь план из 5 шагов", "prompt": "Составь короткий план из 5 шагов по моей задаче", "target": "any" }
+    ],
+    "hooks": ["onTaskTemplates"]
+  }
+}

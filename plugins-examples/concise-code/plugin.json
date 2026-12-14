@@ -1,0 +1,16 @@
+{
+  "id": "concise-code",
+  "name": "Краткий код (Chisle-style)",
+  "version": "1.0.0",
+  "description": "Команды в духе Chisle: короткие ответы без воды и правило «самый маленький рабочий код». Идея: JayPokale/Chisle (OpenCode).",
+  "author": "Nexus AI Examples",
+  "permissions": ["commands"],
+  "contributes": {
+    "commands": [
+      { "id": "short-code", "title": "✂️ Самый маленький рабочий код", "prompt": "Дай самый короткий рабочий вариант кода, который решает задачу. Без воды, только код и 1 строка пояснения.", "target": "any" },
+      { "id": "terse-answer", "title": "🤫 Короткий ответ", "prompt": "Ответь очень кратко: только суть, без длинных объяснений и повторений.", "target": "chat" },
+      { "id": "explain-plain", "title": "🧒 Объясни простыми словами", "prompt": "Перескажи последний ответ простыми словами, как новичку, в 3-5 предложениях.", "target": "any" }
+    ],
+    "hooks": ["onTaskTemplates"]
+  }
+}

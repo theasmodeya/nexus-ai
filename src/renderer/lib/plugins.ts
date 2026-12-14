@@ -1,0 +1,85 @@
+import { DiscoveredPlugin, InstalledPluginRaw, PluginCommand, PluginDef, PluginManifestRaw, PluginTemplate } from '../types';
+
+export function manifestToPluginDef(raw: InstalledPluginRaw | DiscoveredPlugin, opts: { source: 'builtin' | 'user'; enabledDefault?: boolean }): PluginDef {
+  const m = (raw.manifest || {}) as PluginManifestRaw;
+  const fallbackName = raw.path.split(/[\\/]/).filter(Boolean).pop() || 'plugin';
+  return {
+    id: typeof m.id === 'string' && m.id.trim() ? m.id.trim() : `broken-${fallbackName}`,
+    name: typeof m.name === 'string' && m.name.trim() ? m.name.trim() : fallbackName,
+    description: typeof m.description === 'string' ? m.description : '',
+    enabled: opts.enabledDefault ?? true,
+    builtin: opts.source === 'builtin',
+    source: opts.source,
+    version: typeof m.version === 'string' ? m.version : undefined,
+    author: typeof m.author === 'string' ? m.author : undefined,
+    path: raw.path,
+    permissions: Array.isArray(m.permissions) ? m.permissions.filter((p): p is string => typeof p === 'string') : undefined,
+    contributes: normalizeContributes(m.contributes),
+    error: raw.error,
+  };
+}
+
+export function normalizeContributes(raw: unknown): PluginDef['contributes'] {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const c: any = raw as any;
+  const commands: PluginCommand[] = Array.isArray(c.commands)
+    ? c.commands
+        .filter((x: any) => x && typeof x.title === 'string' && typeof x.prompt === 'string')
+        .map((x: any, i: number) => ({
+          id: typeof x.id === 'string' ? x.id : `cmd-${i}`,
+          title: x.title,
+          prompt: x.prompt,
+          target: x.target === 'chat' || x.target === 'any' ? x.target : 'agent',
+        }))
+    : [];
+  const templates: PluginTemplate[] = Array.isArray(c.templates)
+    ? c.templates
+        .filter((x: any) => x && typeof x.content === 'string' && typeof x.fileName === 'string')
+        .map((x: any) => ({
+          title: typeof x.title === 'string' ? x.title : undefined,
+          language: (['cpp', 'csharp', 'python'].includes(x.language) ? x.language : 'cpp') as PluginTemplate['language'],
+          fileName: x.fileName,
+          content: String(x.content).slice(0, 20000),
+        }))
+    : [];
+  const hooks: string[] = Array.isArray(c.hooks) ? c.hooks.filter((h: any) => typeof h === 'string') : [];
+  if (!commands.length && !templates.length && !hooks.length) return undefined;
+  return { commands, templates, hooks };
+}
+
+export function getEnabledPlugins(plugins: PluginDef[]): PluginDef[] {
+  return plugins.filter((p) => p.enabled && !p.error);
+}
+
+export function collectPluginCommands(plugins: PluginDef[], target: 'agent' | 'chat'): PluginCommand[] {
+  const out: PluginCommand[] = [];
+  for (const p of getEnabledPlugins(plugins)) {
+    for (const cmd of p.contributes?.commands || []) {
+      const t = cmd.target || 'agent';
+      if (t === 'any' || t === target) out.push(cmd);
+    }
+  }
+  return out;
+}
+
+export function collectPluginTemplates(plugins: PluginDef[]): PluginTemplate[] {
+  const out: PluginTemplate[] = [];
+  for (const p of getEnabledPlugins(plugins)) {
+    for (const t of p.contributes?.templates || []) out.push(t);
+  }
+  return out;
+}
+
+/** Есть ли включённый плагин с нужным хуком (formatter/export/… работают через хуки). */
+export function hasPluginHook(plugins: PluginDef[], hook: string): boolean {
+  return getEnabledPlugins(plugins).some((p) => (p.contributes?.hooks || []).includes(hook));
+}
+
+export function pluginHookEnabled(plugins: PluginDef[], hook: string, legacyId?: string): boolean {
+  if (hasPluginHook(plugins, hook)) return true;
+  if (legacyId) {
+    const legacy = plugins.find((p) => p.id === legacyId);
+    if (legacy?.enabled) return true;
+  }
+  return false;
+}

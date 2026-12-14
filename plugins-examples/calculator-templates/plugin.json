@@ -1,0 +1,30 @@
+{
+  "id": "calculator-templates",
+  "name": "Шаблоны калькуляторов",
+  "version": "1.0.0",
+  "description": "Пример пользовательского плагина: добавляет команды-примеры задач и шаблоны калькулятора для C++, Python и C#.",
+  "author": "Nexus AI Examples",
+  "permissions": ["commands", "templates"],
+  "contributes": {
+    "commands": [
+      { "id": "calc-cpp-plan", "title": "📐 План калькулятора C++", "prompt": "Составь план калькулятора на C++ по шагам, файл calculator.cpp", "target": "agent" },
+      { "id": "calc-py", "title": "🐍 Калькулятор Python (пример)", "prompt": "Сделай калькулятор на Python с обработкой деления на ноль", "target": "agent" },
+      { "id": "calc-cs", "title": "#️⃣ Калькулятор C# (пример)", "prompt": "Сделай калькулятор на C#", "target": "agent" }
+    ],
+    "templates": [
+      {
+        "title": "Калькулятор C++ (шаблон)",
+        "language": "cpp",
+        "fileName": "calculator.cpp",
+        "content": "// Шаблон калькулятора (пример плагина)\n#include <iostream>\nint main() {\n    double a = 0, b = 0;\n    char op = '+';\n    std::cin >> a >> op >> b;\n    double r = (op == '+') ? a + b : (op == '-') ? a - b : (op == '*') ? a * b : (b != 0 ? a / b : 0);\n    std::cout << r << std::endl;\n    return 0;\n}\n"
+      },
+      {
+        "title": "Калькулятор Python (шаблон)",
+        "language": "python",
+        "fileName": "calculator.py",
+        "content": "# Шаблон калькулятора (пример плагина)\na = float(input('Первое число: '))\nop = input('Операция (+ - * /): ')\nb = float(input('Второе число: '))\nif op == '+':\n    print(a + b)\nelif op == '-':\n    print(a - b)\nelif op == '*':\n    print(a * b)\nelif op == '/':\n    print('Ошибка: деление на ноль' if b == 0 else a / b)\nelse:\n    print('Неизвестная операция')\n"
+      }
+    ],
+    "hooks": ["onTaskTemplates"]
+  }
+}

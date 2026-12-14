@@ -1,0 +1,76 @@
+{
+    "name": "nexus-ai",
+    "version": "0.1.5",
+    "private": true,
+    "description": "Nexus AI - multi-agent AI desktop app",
+    "main": "dist-electron/main/main.js",
+    "author": "Nexus AI",
+    "scripts": {
+        "dev": "concurrently -k \"vite\" \"wait-on tcp:5173 && tsc -p tsconfig.electron.json && electron .\"",
+        "build:renderer": "vite build",
+        "build:electron": "tsc -p tsconfig.electron.json",
+        "build": "npm run build:renderer && npm run build:electron",
+        "test": "vitest run",
+        "test:watch": "vitest",
+        "lint": "eslint .",
+        "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit",
+        "start": "npm run build && electron .",
+        "bump:patch": "node scripts/bump-version.mjs patch",
+        "bump:minor": "node scripts/bump-version.mjs minor",
+        "bump:major": "node scripts/bump-version.mjs major",
+        "pack": "npm run build && electron-builder --dir",
+        "dist": "npm run build && electron-builder"
+    },
+    "dependencies": {
+        "electron-updater": "^6.8.11",
+        "monaco-editor": "^0.58.0",
+        "react": "^18.3.1",
+        "react-dom": "^18.3.1",
+        "react-markdown": "^9.0.1",
+        "react-syntax-highlighter": "^15.5.0",
+        "remark-gfm": "^4.0.0"
+    },
+    "devDependencies": {
+        "@eslint/js": "^9.39.5",
+        "@types/node": "^26.6.12",
+        "@types/react": "^18.3.5",
+        "@types/react-dom": "^18.3.0",
+        "@types/react-syntax-highlighter": "^15.5.13",
+        "@vitejs/plugin-react": "^4.3.1",
+        "concurrently": "^9.0.1",
+        "electron": "^31.7.7",
+        "electron-builder": "^24.13.3",
+        "eslint": "^9.39.5",
+        "eslint-plugin-react-hooks": "^5.2.0",
+        "globals": "^15.15.0",
+        "typescript": "^5.5.4",
+        "typescript-eslint": "^8.75.0",
+        "vite": "^5.4.2",
+        "vitest": "^2.1.9",
+        "wait-on": "^7.2.0"
+    },
+    "build": {
+        "appId": "com.nexus.ai",
+        "productName": "Nexus AI",
+        "files": [
+            "dist/**",
+            "dist-electron/**",
+            "package.json",
+            "plugins-examples/**"
+        ],
+        "directories": {
+            "buildResources": "build"
+        },
+        "win": {
+            "target": [
+                "nsis"
+            ]
+        },
+        "publish": {
+            "provider": "github",
+            "owner": "theasmodeya",
+            "repo": "nexus-ai",
+            "releaseType": "release"
+        }
+    }
+}
