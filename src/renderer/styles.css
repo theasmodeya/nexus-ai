@@ -965,22 +965,25 @@ button { cursor: pointer; }
 /* Постоянный глаз сверху области чата (не скроллится, сообщения скроллятся под ним) */
 .persistent-eye-top {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 0 16px;
+  height: 250px;
+  overflow: hidden;
   flex-shrink: 0;
   pointer-events: none;
 }
 .persistent-eye-top .eye-indicator-canvas {
-  width: min(540px, 92vw);
+  width: min(720px, 92vw);
   height: auto;
+  margin-top: -165px;
   display: block;
+  margin-left: auto;
+  margin-right: auto;
   background: transparent;
 }
 .persistent-eye-top .eye-label {
-  min-height: 16px;
-  margin-top: -26px;
+  position: absolute;
+  bottom: 4px;
+  left: 0;
+  right: 0;
   text-align: center;
 }
 
