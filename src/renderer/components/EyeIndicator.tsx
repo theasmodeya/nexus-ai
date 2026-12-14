@@ -110,42 +110,43 @@ export default function EyeIndicator(props: { phase: EyePhase; progress?: number
         ctx.fill();
       }
 
-      // Закрытый глаз в покое: мягкая дуга века вниз по центру, складка выше,
-      // реснички вниз и очень слабый контур миндалины — читается как «спит».
+      // Закрытый глаз в покое: одна мягкая дуга века (центр чуть ниже), над ней —
+      // складка и слабый купол верхнего века от тех же концов; реснички — редкие
+      // изогнутые штрихи веером вниз, без нижней линии (иначе похоже на зубы/рот).
       if (openness < 0.05) {
-        const lidL = CX - HALF_W + 18;
-        const lidR = CX + HALF_W - 18;
-        const lidEndY = CY - 10;
-        const lidCtrlY = CY + 42;
+        const lidL = CX - HALF_W + 42;
+        const lidR = CX + HALF_W - 42;
+        const lidEndY = CY - 8;
+        const lidCtrlY = CY + 40;
+        // Купол верхнего века: от концов линии века вверх, очень слабый.
         ctx.strokeStyle = outline;
+        ctx.globalAlpha = 0.32;
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(lidL + 12, CY - 8);
-        ctx.quadraticCurveTo(CX, CY - 112, lidR - 12, CY - 8);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(lidL + 12, CY - 8);
-        ctx.quadraticCurveTo(CX, CY + 98, lidR - 12, CY - 8);
-        ctx.stroke();
-        // Складка века параллельна линии века, выше неё.
-        ctx.globalAlpha = 0.65;
-        ctx.beginPath();
-        ctx.moveTo(lidL + 34, lidEndY - 20);
-        ctx.quadraticCurveTo(CX, lidCtrlY - 20, lidR - 34, lidEndY - 20);
+        ctx.moveTo(lidL, lidEndY);
+        ctx.quadraticCurveTo(CX, CY - 118, lidR, lidEndY);
         ctx.stroke();
         ctx.globalAlpha = 1;
-        // Реснички вниз по дуге века.
+        // Складка века параллельна линии века, выше неё, концы внутри — без пересечений.
+        ctx.globalAlpha = 0.55;
+        ctx.beginPath();
+        ctx.moveTo(lidL + 70, lidEndY - 18);
+        ctx.quadraticCurveTo(CX, CY - 84, lidR - 70, lidEndY - 18);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        // Реснички: изогнутые, веером наружу-вниз, разной длины.
         ctx.strokeStyle = lidLine;
         ctx.lineWidth = 2.6;
         ctx.lineCap = 'round';
-        for (let i = 0; i <= 8; i++) {
-          const t = 0.16 + i * 0.085;
+        for (let i = 0; i <= 6; i++) {
+          const t = 0.18 + i * 0.107;
           const x = quadPoint(lidL, CX, lidR, t);
           const y = quadPoint(lidEndY, lidCtrlY, lidEndY, t);
-          const len = 11 + 8 * Math.sin(Math.PI * t);
+          const len = 10 + 10 * Math.sin(Math.PI * t);
+          const drift = (t - 0.5) * 26;
           ctx.beginPath();
-          ctx.moveTo(x, y + 1);
-          ctx.lineTo(x + (t - 0.5) * 10, y + len);
+          ctx.moveTo(x, y + 2);
+          ctx.quadraticCurveTo(x + drift * 0.4, y + len * 0.7, x + drift, y + len);
           ctx.stroke();
         }
         // Главная линия века — в акцентном цвете.
@@ -242,7 +243,7 @@ export default function EyeIndicator(props: { phase: EyePhase; progress?: number
       }
       ctx.stroke();
 
-      // Реснички по верхнему веку — только в средней части, наружу/вверх.
+      // Реснички по верхнему веку — изогнутые веером наружу/вверх, только середина.
       ctx.strokeStyle = lidLine;
       ctx.lineWidth = 2.4;
       ctx.lineCap = 'round';
@@ -250,10 +251,11 @@ export default function EyeIndicator(props: { phase: EyePhase; progress?: number
         const t = 0.2 + i * 0.1;
         const x = quadPoint(left, CX, right, t);
         const y = quadPoint(CY, topCtrl, CY, t);
-        const len = 8 + 5 * Math.sin(Math.PI * t);
+        const len = 8 + 6 * Math.sin(Math.PI * t);
+        const drift = (t - 0.5) * 24;
         ctx.beginPath();
         ctx.moveTo(x, y);
-        ctx.lineTo(x + (t - 0.5) * 10, y - len);
+        ctx.quadraticCurveTo(x + drift * 0.4, y - len * 0.7, x + drift, y - len);
         ctx.stroke();
       }
 
