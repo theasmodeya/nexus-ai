@@ -3,6 +3,16 @@ import path from 'path';
 import fs from 'fs';
 import { spawn } from 'child_process';
 import { autoUpdater } from 'electron-updater';
+import {
+  getPhoneStatus,
+  initPhoneServer,
+  revokeAllPhoneDevices,
+  revokePhoneDevice,
+  rotatePhoneCodeNow,
+  setPhoneEnabled,
+  setPhoneInterval,
+  stopPhoneServer,
+} from './phoneServer';
 
 const isDev = !app.isPackaged;
 
@@ -1052,6 +1062,29 @@ app.whenReady().then(() => {
   ipcMain.handle('update:runDevScript', () => { updateManuallyRequested = true; return runDevUpdateScript(); });
   ipcMain.handle('update:getState', () => updateState);
 
+  // Телефон: сервер работает только когда включён плагин phone-link (см. setEnabled из рендера).
+  const broadcastPhoneChanged = () => {
+    for (const win of BrowserWindow.getAllWindows()) {
+      try { win.webContents.send('phone:changed'); } catch {}
+    }
+  };
+  initPhoneServer({
+    userDataDir: app.getPath('userData'),
+    getState: () => (readStore() as any).state || {},
+    setState: (state: any) => {
+      const all = readStore() as any;
+      all.state = state;
+      writeStore(all);
+    },
+    broadcastChanged: broadcastPhoneChanged,
+  });
+  ipcMain.handle('phone:getStatus', () => getPhoneStatus());
+  ipcMain.handle('phone:setEnabled', (_e, enabled: boolean) => setPhoneEnabled(!!enabled));
+  ipcMain.handle('phone:setInterval', (_e, hours: number) => setPhoneInterval(Number(hours)));
+  ipcMain.handle('phone:rotateCode', () => rotatePhoneCodeNow());
+  ipcMain.handle('phone:revokeDevice', (_e, id: string) => revokePhoneDevice(String(id || '')));
+  ipcMain.handle('phone:revokeAll', () => revokeAllPhoneDevices());
+
   initAutoUpdater();
 
 
@@ -1065,4 +1098,8 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
+});
+
+app.on('before-quit', () => {
+  try { stopPhoneServer(); } catch {}
 });

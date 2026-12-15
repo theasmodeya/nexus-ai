@@ -2,6 +2,29 @@ export type Mode = 'chat' | 'agent';
 
 export type ProviderId = 'gemini' | 'openai' | 'openrouter' | 'ollama' | 'anthropic' | 'groq' | 'deepseek' | 'mistral' | 'custom';
 
+/** «Напряжение» нейросети — глубина рассуждения перед ответом (как в OpenCode). */
+export type ReasoningEffort = 'default' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+
+/** Подключённый телефон (сессия устройства, как в Telegram). */
+export interface PhoneDeviceInfo {
+  id: string;
+  name: string;
+  platform: string;
+  createdAt: number;
+  lastSeenAt: number;
+}
+
+export interface PhoneStatus {
+  enabled: boolean;
+  running: boolean;
+  port: number;
+  code: string;
+  codeExpiresAt: number | null;
+  intervalHours: number;
+  addresses: { label: string; url: string }[];
+  devices: PhoneDeviceInfo[];
+}
+
 export interface Attachment {
   id: string;
   kind: 'image';
@@ -200,6 +223,8 @@ export interface AppSettings {
   agents: AgentProfile[];
   plugins: PluginDef[];
   activeChatModel: ModelSelection;
+  /** Выбранное «напряжение» нейросети для обычного чата. */
+  reasoningEffort?: ReasoningEffort;
   theme: 'dark' | 'light';
   accentColor?: string;
   uiDensity?: 'comfortable' | 'compact';
@@ -249,6 +274,15 @@ declare global {
         installBundledExample: (name: string, allowReplace?: boolean) => Promise<{ ok: boolean; path?: string; manifest?: PluginManifestRaw | null; error?: string }>;
         fetchCatalogIndex: (url: string) => Promise<{ ok: boolean; entries?: unknown[]; error?: string }>;
         openExternal: (url: string) => Promise<boolean>;
+      };
+      phone?: {
+        getStatus: () => Promise<PhoneStatus>;
+        setEnabled: (enabled: boolean) => Promise<PhoneStatus>;
+        setInterval: (hours: number) => Promise<PhoneStatus>;
+        rotateCode: () => Promise<PhoneStatus>;
+        revokeDevice: (id: string) => Promise<PhoneStatus>;
+        revokeAll: () => Promise<PhoneStatus>;
+        onChanged: (cb: () => void) => () => void;
       };
       update?: {
         check: (opts?: { allowPrerelease?: boolean }) => Promise<UpdateStateInfo>;

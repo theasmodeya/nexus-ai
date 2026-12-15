@@ -3,8 +3,9 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { oneLight, vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
-import { Attachment, ChatSession, TokenUsage } from '../types';
+import { Attachment, ChatSession, ReasoningEffort, TokenUsage } from '../types';
 import { MAX_ATTACHMENTS_PER_MESSAGE, filesToAttachments } from '../lib/attachments';
+import { REASONING_EFFORT_OPTIONS, normalizeReasoningEffort } from '../lib/reasoning';
 import EyeIndicator, { EyePhase } from './EyeIndicator';
 
 export async function copyTextToClipboard(text: string): Promise<boolean> {
@@ -122,6 +123,8 @@ export default function ChatView(props: {
   chatModelStatusCls?: string;
   chatModelStatusMessage?: string;
   chatAutoPicking?: boolean;
+  reasoningEffort?: ReasoningEffort;
+  onReasoningEffortChange?: (v: ReasoningEffort) => void;
   onAutoPickChatModel?: () => void;
   onEditAndResend?: (id: string, text: string) => void;
   onRegenerate?: (id: string) => void;
@@ -357,6 +360,18 @@ export default function ChatView(props: {
           {hasCompare ? 'Один вопрос — две модели параллельно (A — выбранная сверху)' : 'Вставь картинку Ctrl+V или прикрепи 📎'}
         </span>
         <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <label className="compare-second-label" title="Напряжение нейросети: глубина рассуждения перед ответом (поддерживается не всеми моделями)">
+            🧠 Напряжение:
+            <select
+              className="model-select effort-select"
+              value={normalizeReasoningEffort(props.reasoningEffort)}
+              onChange={(e) => props.onReasoningEffortChange?.(normalizeReasoningEffort(e.target.value))}
+            >
+              {REASONING_EFFORT_OPTIONS.map((o) => (
+                <option key={o.id} value={o.id}>{o.label}</option>
+              ))}
+            </select>
+          </label>
           {chatModelStatusText && (
             <span className={`status-pill ${chatModelStatusCls || ''}`} title={chatModelStatusMessage || ''}>{chatModelStatusText}</span>
           )}

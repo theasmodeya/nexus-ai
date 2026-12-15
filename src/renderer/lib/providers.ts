@@ -1,5 +1,6 @@
-﻿import { Message, ProviderConfig, TokenUsage } from '../types';
+﻿import { Message, ProviderConfig, ReasoningEffort, TokenUsage } from '../types';
 import { DEFAULT_PROVIDERS, PREFERRED_MODELS } from './defaults';
+import { normalizeReasoningEffort, openAiEffortFor, thinkingBudgetForEffort } from './reasoning';
 
 export interface ChatRequest {
   provider: ProviderConfig;
@@ -7,6 +8,8 @@ export interface ChatRequest {
   messages: Message[];
   systemPrompt?: string;
   temperature?: number;
+  /** «Напряжение» нейросети (глубина рассуждения). Не поддерживается провайдером — игнорируется. */
+  reasoningEffort?: ReasoningEffort;
   stream?: boolean;
   onToken?: (token: string) => void;
   onUsage?: (usage: TokenUsage) => void;
@@ -276,6 +279,11 @@ async function callGemini(req: ChatRequest): Promise<CallResult> {
     contents,
     generationConfig: { temperature },
   };
+  // «Напряжение»: thinkingBudget имеет смысл только у моделей с мышлением (Gemini 2.5+).
+  const geminiBudget = thinkingBudgetForEffort(normalizeReasoningEffort(req.reasoningEffort));
+  if (geminiBudget !== null && /gemini-(2\.5|3)/.test(model.toLowerCase())) {
+    body.generationConfig.thinkingConfig = { thinkingBudget: geminiBudget };
+  }
   if (systemPrompt) body.systemInstruction = { parts: [{ text: systemPrompt }] };
 
   if (stream && onToken) {
@@ -350,12 +358,15 @@ async function callAnthropic(req: ChatRequest): Promise<CallResult> {
       }
       return { role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content };
     });
+  // «Напряжение»: extended thinking с бюджетом (max_tokens обязан быть больше бюджета).
+  const anthropicBudget = thinkingBudgetForEffort(normalizeReasoningEffort(req.reasoningEffort));
   const body: Record<string, unknown> = {
     model,
-    max_tokens: 4096,
-    temperature: isReasoningModel(model) ? undefined : temperature,
+    max_tokens: anthropicBudget !== null ? anthropicBudget + 8192 : 4096,
+    temperature: anthropicBudget !== null || isReasoningModel(model) ? undefined : temperature,
     messages: anthropicMessages,
     ...(systemPrompt ? { system: systemPrompt } : {}),
+    ...(anthropicBudget !== null ? { thinking: { type: 'enabled', budget_tokens: anthropicBudget } } : {}),
     stream: !!(stream && onToken),
   };
   const headers: Record<string, string> = {
@@ -417,11 +428,16 @@ async function callOpenAICompatible(req: ChatRequest): Promise<CallResult> {
   }
 
   const wantStream = !!(stream && onToken);
+  // «Напряжение»: reasoning_effort шлём только reasoning-моделям, иначе часть провайдеров даст 400.
+  const effort = normalizeReasoningEffort(req.reasoningEffort);
+  const openAiEffort = isReasoningModel(model) ? openAiEffortFor(effort) : null;
   const body: Record<string, unknown> = {
     model,
     messages: toOpenAIMessages(messages, systemPrompt),
     // reasoning-модели параметр temperature не принимают (иначе 400)
     ...(isReasoningModel(model) ? {} : { temperature }),
+    ...(openAiEffort ? { reasoning_effort: openAiEffort } : {}),
+    ...(provider.id === 'openrouter' && effort !== 'default' ? { reasoning: { effort: openAiEffort || 'medium' } } : {}),
     stream: wantStream,
     ...(wantStream ? { stream_options: { include_usage: true } } : {}),
   };

@@ -23,6 +23,19 @@ contextBridge.exposeInMainWorld('nexus', {
     fetchCatalogIndex: (url: string) => ipcRenderer.invoke('plugins:fetchCatalogIndex', url),
     openExternal: (url: string) => ipcRenderer.invoke('plugins:openExternal', url),
   },
+  phone: {
+    getStatus: () => ipcRenderer.invoke('phone:getStatus'),
+    setEnabled: (enabled: boolean) => ipcRenderer.invoke('phone:setEnabled', enabled),
+    setInterval: (hours: number) => ipcRenderer.invoke('phone:setInterval', hours),
+    rotateCode: () => ipcRenderer.invoke('phone:rotateCode'),
+    revokeDevice: (id: string) => ipcRenderer.invoke('phone:revokeDevice', id),
+    revokeAll: () => ipcRenderer.invoke('phone:revokeAll'),
+    onChanged: (cb: () => void) => {
+      const listener = () => cb();
+      ipcRenderer.on('phone:changed', listener);
+      return () => ipcRenderer.removeListener('phone:changed', listener);
+    },
+  },
   update: {
     check: (opts?: { allowPrerelease?: boolean }) => ipcRenderer.invoke('update:check', opts),
     download: () => ipcRenderer.invoke('update:download'),
@@ -76,6 +89,15 @@ export type NexusAPI = {
     installBundledExample: (name: string, allowReplace?: boolean) => Promise<{ ok: boolean; path?: string; manifest?: any; error?: string }>;
     fetchCatalogIndex: (url: string) => Promise<{ ok: boolean; entries?: unknown[]; error?: string }>;
     openExternal: (url: string) => Promise<boolean>;
+  };
+  phone: {
+    getStatus: () => Promise<any>;
+    setEnabled: (enabled: boolean) => Promise<any>;
+    setInterval: (hours: number) => Promise<any>;
+    rotateCode: () => Promise<any>;
+    revokeDevice: (id: string) => Promise<any>;
+    revokeAll: () => Promise<any>;
+    onChanged: (cb: () => void) => () => void;
   };
   update: {
     check: (opts?: { allowPrerelease?: boolean }) => Promise<any>;

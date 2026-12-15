@@ -13,6 +13,7 @@ import {
   PluginDef,
   ProjectFileEntry,
   ProviderConfig,
+  ReasoningEffort,
   ProviderId,
   TokenUsage,
   UpdateStateInfo,
@@ -31,10 +32,15 @@ import AgentView from './components/AgentView';
 import SettingsPage from './components/SettingsPage';
 import AgentsPage from './components/AgentsPage';
 import PluginsPage from './components/PluginsPage';
+import PhonePage from './components/PhonePage';
 import AsciiEyeLoader from './components/AsciiEyeLoader';
 import NewYearDecor from './components/NewYearDecor';
 
-type Page = 'main' | 'settings' | 'agents' | 'plugins';
+type Page = 'main' | 'settings' | 'agents' | 'plugins' | 'phone';
+
+const STAR_DONE_KEY = 'nexus-star-done-v1';
+const STAR_SNOOZE_KEY = 'nexus-star-snooze-until-v1';
+const STAR_URL = 'https://github.com/theasmodeya/nexus-ai';
 
 interface CompareSide {
   modelLabel: string;
@@ -160,6 +166,7 @@ export default function App() {
   const [splashMinDone, setSplashMinDone] = useState(false);
   const [versionReady, setVersionReady] = useState(false);
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
+  const [starPromptOpen, setStarPromptOpen] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<UpdateStateInfo | null>(null);
   const [lastUpdateCheckAt, setLastUpdateCheckAt] = useState<number | null>(null);
   const [devLaunchFailed, setDevLaunchFailed] = useState(false);
@@ -403,6 +410,52 @@ export default function App() {
     }, 700);
     return () => clearTimeout(t);
   }, [settings, sessions, activeSessionId, hydrated, pipelineMode, pipelineRuns, openFiles, selectedFileName, terminalLines, projectRoot, projectFiles, lastBackup]);
+
+  // Телефон: сервер на компьютере работает только пока включён плагин phone-link.
+  const phonePluginEnabled = !!settings.plugins.find((p) => p.id === 'phone-link')?.enabled;
+  useEffect(() => {
+    if (!hydrated) return;
+    void window.nexus?.phone?.setEnabled(phonePluginEnabled).catch(() => {});
+    if (!phonePluginEnabled && page === 'phone') setPage('main');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated, phonePluginEnabled]);
+
+  // Телефон написал в чат с телефона — перечитать состояние, чтобы чат обновился и на компьютере.
+  useEffect(() => {
+    if (!hydrated) return;
+    const off = window.nexus?.phone?.onChanged(async () => {
+      if (chatRunRef.current) return; // на компьютере идёт генерация — не перебиваем её стрим
+      const fresh = await hydrateState();
+      if (!fresh) return;
+      setSettings(mergeSettings(fresh.settings));
+      setSessions(fresh.sessions || []);
+      if (fresh.activeSessionId) setActiveSessionId(fresh.activeSessionId);
+    });
+    return off;
+  }, [hydrated]);
+
+  // Всплывашка «Поставь 5 звёзд на GitHub»: один раз после запуска, не надоедает.
+  useEffect(() => {
+    if (!hydrated || !versionReady) return;
+    let done = false;
+    let snoozeUntil = 0;
+    try {
+      done = localStorage.getItem(STAR_DONE_KEY) === '1';
+      snoozeUntil = Number(localStorage.getItem(STAR_SNOOZE_KEY) || 0);
+    } catch {}
+    if (done || Date.now() < snoozeUntil) return;
+    const t = setTimeout(() => setStarPromptOpen(true), 12000);
+    return () => clearTimeout(t);
+  }, [hydrated, versionReady]);
+
+  function closeStarPromptForever() {
+    try { localStorage.setItem(STAR_DONE_KEY, '1'); } catch {}
+    setStarPromptOpen(false);
+  }
+  function snoozeStarPrompt() {
+    try { localStorage.setItem(STAR_SNOOZE_KEY, String(Date.now() + 14 * 24 * 3600_000)); } catch {}
+    setStarPromptOpen(false);
+  }
 
   const activeSession = useMemo(() => sessions.find((s) => s.id === activeSessionId) || sessions[0] || null, [sessions, activeSessionId]);
 
@@ -694,6 +747,7 @@ export default function App() {
               model: modelToTry,
               messages: history,
               temperature: 0.7,
+              reasoningEffort: settings.reasoningEffort,
               stream: true,
               signal: controller.signal,
               onUsage: (u) => { capturedUsage = u; },
@@ -804,6 +858,7 @@ export default function App() {
           model: sel.model,
           messages: [{ id: uid('m'), role: 'user', content: text, createdAt: Date.now() }],
           temperature: 0.7,
+          reasoningEffort: settings.reasoningEffort,
           stream: false,
           onUsage: (u) => { usage = { ...u, durationMs: Date.now() - started }; },
         });
@@ -2098,6 +2153,11 @@ export default function App() {
                   </span>
                 </button>
                 )}
+                {phonePluginEnabled && (
+                  <button className={`sidebar-link ${page === 'phone' ? 'active' : ''}`} onClick={() => setPage(page === 'phone' ? 'main' : 'phone')}>
+                    <span>📱</span> Телефон
+                  </button>
+                )}
                 <button className={`sidebar-link ${page === 'agents' ? 'active' : ''}`} onClick={() => setPage(page === 'agents' ? 'main' : 'agents')}>
                   <span>🤖</span> Агенты <span className="badge">3</span>
                 </button>
@@ -2129,6 +2189,9 @@ export default function App() {
                 </button>
               )}
               <button className="icon-btn" title="Новый" onClick={newSession}>+</button>
+              {phonePluginEnabled && (
+                <button className={`icon-btn ${page === 'phone' ? 'active' : ''}`} title="Телефон" onClick={() => setPage(page === 'phone' ? 'main' : 'phone')}>📱</button>
+              )}
               <button className={`icon-btn ${page === 'agents' ? 'active' : ''}`} title="Агенты" onClick={() => setPage(page === 'agents' ? 'main' : 'agents')}>🤖</button>
               <button className={`icon-btn ${page === 'plugins' ? 'active' : ''}`} title="Плагины" onClick={() => setPage(page === 'plugins' ? 'main' : 'plugins')}>🧩</button>
               <button className={`icon-btn ${page === 'settings' ? 'active' : ''}`} title="Настройки" onClick={() => setPage(page === 'settings' ? 'main' : 'settings')}>⚙️</button>
@@ -2154,6 +2217,9 @@ export default function App() {
               testStatus={testStatus}
               modelsStatus={modelsStatus}
             />
+          )}
+          {page === 'phone' && phonePluginEnabled && (
+            <PhonePage />
           )}
           {page === 'agents' && (
             <AgentsPage
@@ -2211,6 +2277,8 @@ export default function App() {
               chatModelStatusCls={chatModelStatusCls}
               chatModelStatusMessage={settings.chatModelStatusMessage}
               chatAutoPicking={chatPicking}
+              reasoningEffort={settings.reasoningEffort}
+              onReasoningEffortChange={(v: ReasoningEffort) => updateSettings({ reasoningEffort: v })}
               onAutoPickChatModel={handleAutoPickChatModel}
               onEditAndResend={handleEditAndResend}
               onRegenerate={handleRegenerate}
@@ -2431,6 +2499,31 @@ export default function App() {
             <div className="modal-actions">
               <button className="btn primary" onClick={closeWhatsNew}>
                 Понятно
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {starPromptOpen && !whatsNewOpen && (
+        <div className="modal-overlay" role="dialog" aria-modal="true" aria-label="Поставь звезду на GitHub">
+          <div className="modal-card">
+            <div className="modal-title">⭐ Нравится Nexus AI?</div>
+            <div className="modal-text" style={{ marginBottom: 8 }}>
+              Поставь 5 звёзд репозиторию на GitHub — это бесплатно и помогает проекту расти.
+              Там же можно следить за новыми релизами.
+            </div>
+            <div className="modal-actions">
+              <button className="btn ghost" onClick={snoozeStarPrompt}>Потом</button>
+              <button className="btn ghost" onClick={closeStarPromptForever}>Уже поставил</button>
+              <button
+                className="btn primary"
+                onClick={() => {
+                  closeStarPromptForever();
+                  void window.nexus?.plugins?.openExternal(STAR_URL);
+                }}
+              >
+                ⭐ Поставить звезду
               </button>
             </div>
           </div>
