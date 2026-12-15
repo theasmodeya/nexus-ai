@@ -362,7 +362,7 @@ export default function ChatView(props: {
       )}
 
       {!hasCompare && (
-        <div className="persistent-eye-top">
+        <div className={`persistent-eye-top ${(props.session?.messages?.length || 0) > 0 ? 'eye-pos-chat' : 'eye-pos-empty'}`}>
           <EyeIndicator phase={persistentPhase} progress={persistentProgress} accentColor={props.accentColor} theme={props.theme} />
           <div className="eye-label">
             {persistentPhase === 'reading'

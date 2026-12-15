@@ -973,12 +973,16 @@ button { cursor: pointer; }
 .persistent-eye-top .eye-indicator-canvas {
   width: min(720px, 92vw);
   height: auto;
-  margin-top: -205px;
   display: block;
   margin-left: auto;
   margin-right: auto;
   background: transparent;
+  transition: margin-top 0.45s ease;
 }
+/* Позиция глаза зависит от того, есть ли уже сообщения в чате:
+   пустой чат — как в v0.2.2 и на 10px выше (-215), с сообщениями — как в v0.2.1 (-185). */
+.persistent-eye-top.eye-pos-empty .eye-indicator-canvas { margin-top: -215px; }
+.persistent-eye-top.eye-pos-chat .eye-indicator-canvas { margin-top: -185px; }
 .persistent-eye-top .eye-label {
   position: absolute;
   bottom: 4px;
