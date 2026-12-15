@@ -79,10 +79,13 @@ export default function EyeIndicator(props: { phase: EyePhase; progress?: number
         const inLine = (progress * lines) % 1;
         lookX = -6 + 12 * inLine;
         lookY = -4.8 + 9.6 * progress;
-        if (frame % 170 > 162) openness *= 0.25;
+        // Плавное моргание: провал по косинусу вместо мгновенного среза.
+        const blinkCycle = frame % 170;
+        if (blinkCycle > 160) openness *= 0.3 + 0.7 * Math.abs(Math.cos(((blinkCycle - 160) / 10) * Math.PI));
       } else if (phase === 'writing') {
         openness = 1;
-        if (frame % 150 > 143) openness = 0.2;
+        const blinkCycleW = frame % 150;
+        if (blinkCycleW > 142) openness *= 0.3 + 0.7 * Math.abs(Math.cos(((blinkCycleW - 142) / 8) * Math.PI));
         lookX = Math.sin(frame * 0.03) * 1.2;
         lookY = -5.2;
       } else {
@@ -93,10 +96,10 @@ export default function EyeIndicator(props: { phase: EyePhase; progress?: number
 
       // Плавный переход к целевым значениям (открытие, моргания, движение взгляда).
       const openTarget = Math.max(0, Math.min(1, openness));
-      smoothOpen += (openTarget - smoothOpen) * 0.16;
+      smoothOpen += (openTarget - smoothOpen) * 0.08;
       if (Math.abs(openTarget - smoothOpen) < 0.002) smoothOpen = openTarget;
-      smoothLookX += (lookX - smoothLookX) * 0.12;
-      smoothLookY += (lookY - smoothLookY) * 0.12;
+      smoothLookX += (lookX - smoothLookX) * 0.08;
+      smoothLookY += (lookY - smoothLookY) * 0.08;
 
       const cx = COLS / 2;
       const cy = ROWS / 2;

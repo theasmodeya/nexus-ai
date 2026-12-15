@@ -973,7 +973,7 @@ button { cursor: pointer; }
 .persistent-eye-top .eye-indicator-canvas {
   width: min(720px, 92vw);
   height: auto;
-  margin-top: -185px;
+  margin-top: -205px;
   display: block;
   margin-left: auto;
   margin-right: auto;
@@ -1291,6 +1291,7 @@ body {
 /* ================= 🎄 НОВОГОДНИЙ LIQUID GLASS =================
    Аврора-градиенты, цветное стекло, гирлянда и снег. Тема поверх всего. */
 :root {
+  color-scheme: dark;
   --bg: #04061a;
   --bg-soft: rgba(13, 18, 46, 0.62);
   --bg-panel: rgba(255, 255, 255, 0.075);
@@ -1306,6 +1307,7 @@ body {
   --shadow: 0 22px 54px rgba(2, 6, 30, 0.55);
 }
 [data-theme="light"] {
+  color-scheme: light;
   --bg: #dbeafe;
   --bg-soft: rgba(255, 255, 255, 0.66);
   --bg-panel: rgba(255, 255, 255, 0.58);
@@ -1462,3 +1464,8 @@ body {
 ::-webkit-scrollbar-thumb { background: linear-gradient(180deg, rgba(34,211,238,0.75), rgba(167,139,250,0.75), rgba(232,121,249,0.7)); border: 3px solid transparent; background-clip: padding-box; }
 ::selection { background: rgba(232, 121, 249, 0.45); }
 .statusbar { font-variant-numeric: tabular-nums; }
+
+/* Нативные выпадающие списки: пункты читаемы в обеих темах (color-scheme выше + явные option) */
+ option { background-color: #141824; color: #f2f4f7; }
+[data-theme="light"] option { background-color: #ffffff; color: #17202e; }
+option:checked { background-color: #4f46e5; color: #ffffff; }
