@@ -1287,3 +1287,178 @@ body {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* ================= 🎄 НОВОГОДНИЙ LIQUID GLASS =================
+   Аврора-градиенты, цветное стекло, гирлянда и снег. Тема поверх всего. */
+:root {
+  --bg: #04061a;
+  --bg-soft: rgba(13, 18, 46, 0.62);
+  --bg-panel: rgba(255, 255, 255, 0.075);
+  --bg-panel-2: rgba(255, 255, 255, 0.13);
+  --bg-hover: rgba(255, 255, 255, 0.11);
+  --border: rgba(255, 255, 255, 0.20);
+  --border-soft: rgba(255, 255, 255, 0.12);
+  --text: #f5f8ff;
+  --text-muted: #b9c4e8;
+  --text-dim: #8b98c4;
+  --nx-glass: linear-gradient(145deg, rgba(255,255,255,0.16), rgba(255,255,255,0.05));
+  --nx-shadow-soft: 0 18px 44px rgba(2, 6, 30, 0.45), inset 0 1px 0 rgba(255,255,255,0.22);
+  --shadow: 0 22px 54px rgba(2, 6, 30, 0.55);
+}
+[data-theme="light"] {
+  --bg: #dbeafe;
+  --bg-soft: rgba(255, 255, 255, 0.66);
+  --bg-panel: rgba(255, 255, 255, 0.58);
+  --bg-panel-2: rgba(255, 255, 255, 0.78);
+  --bg-hover: rgba(255, 255, 255, 0.85);
+  --border: rgba(99, 102, 241, 0.28);
+  --border-soft: rgba(99, 102, 241, 0.16);
+  --text: #172554;
+  --text-muted: #46548f;
+  --text-dim: #7b8bb5;
+  --nx-glass: linear-gradient(145deg, rgba(255,255,255,0.72), rgba(255,255,255,0.38));
+  --nx-shadow-soft: 0 18px 44px rgba(59, 7, 100, 0.16), inset 0 1px 0 rgba(255,255,255,0.75);
+}
+
+body {
+  background:
+    radial-gradient(900px 520px at 12% -8%, rgba(34, 211, 238, 0.34), transparent 60%),
+    radial-gradient(1000px 620px at 88% 6%, rgba(217, 70, 239, 0.30), transparent 62%),
+    radial-gradient(900px 700px at 55% 112%, rgba(52, 211, 153, 0.24), transparent 60%),
+    radial-gradient(700px 420px at 78% 78%, rgba(251, 191, 36, 0.14), transparent 60%),
+    linear-gradient(168deg, #050816 0%, #0b1030 42%, #071826 78%, #04061a 100%);
+  background-attachment: fixed;
+}
+[data-theme="light"].app {
+  background:
+    radial-gradient(900px 520px at 12% -8%, rgba(34, 211, 238, 0.30), transparent 60%),
+    radial-gradient(1000px 620px at 88% 6%, rgba(217, 70, 239, 0.22), transparent 62%),
+    radial-gradient(900px 700px at 55% 112%, rgba(52, 211, 153, 0.18), transparent 60%),
+    linear-gradient(168deg, #e0f2fe 0%, #ede9fe 48%, #dcfce7 100%);
+}
+/* Живая аврора за стеклом */
+.app { position: relative; isolation: isolate; }
+.app::before {
+  content: "";
+  position: fixed;
+  inset: -12%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(560px 380px at 18% 22%, rgba(34, 211, 238, 0.5), transparent 65%),
+    radial-gradient(620px 420px at 82% 18%, rgba(232, 121, 249, 0.46), transparent 65%),
+    radial-gradient(680px 480px at 50% 88%, rgba(74, 222, 128, 0.34), transparent 65%),
+    radial-gradient(420px 300px at 68% 62%, rgba(251, 191, 36, 0.30), transparent 65%);
+  filter: blur(34px) saturate(1.5);
+  animation: ny-aurora 16s ease-in-out infinite alternate;
+}
+@keyframes ny-aurora {
+  from { transform: translate3d(-2%, -1%, 0) scale(1); opacity: 0.85; }
+  to { transform: translate3d(2.5%, 2%, 0) scale(1.07); opacity: 1; }
+}
+.app > .ny-garland, .app > .ny-snow { position: fixed; }
+
+/* Гирлянда и снег */
+.ny-garland {
+  top: 0; left: 0; right: 0; height: 24px;
+  display: flex; justify-content: space-between; align-items: flex-start;
+  padding: 3px 12px 0; z-index: 4000; pointer-events: none;
+}
+.ny-bulb { width: 9px; height: 13px; border-radius: 45% 45% 60% 60%; animation: ny-twinkle 1.5s ease-in-out infinite alternate; }
+@keyframes ny-twinkle { from { opacity: 0.55; filter: brightness(0.75); } to { opacity: 1; filter: brightness(1.45); } }
+.ny-snow { inset: 0; overflow: hidden; z-index: 3900; pointer-events: none; }
+.ny-flake { position: absolute; top: -4%; color: #ffffff; text-shadow: 0 0 7px rgba(125, 211, 252, 0.95), 0 0 16px rgba(232, 121, 249, 0.5); animation-name: ny-fall; animation-timing-function: linear; animation-iteration-count: infinite; }
+@keyframes ny-fall { to { transform: translate3d(var(--ny-sway, 0px), 108vh, 0) rotate(320deg); } }
+@media (prefers-reduced-motion: reduce) { .ny-snow, .ny-garland { display: none; } }
+
+/* Liquid glass поверхности */
+.topbar, .sidebar, .pane-header, .agent-composer, .statusbar {
+  background: var(--nx-glass);
+  backdrop-filter: blur(20px) saturate(1.7);
+  -webkit-backdrop-filter: blur(20px) saturate(1.7);
+  border-color: var(--border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+.provider-card, .plugin-card, .pipeline-card, .stage-card, .compare-panel, .catalog-card, .run-panel {
+  background: var(--nx-glass);
+  backdrop-filter: blur(18px) saturate(1.55);
+  -webkit-backdrop-filter: blur(18px) saturate(1.55);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  box-shadow: var(--nx-shadow-soft);
+}
+.modal-card, .toast, .mention-dropdown {
+  background: var(--nx-glass);
+  backdrop-filter: blur(22px) saturate(1.65);
+  -webkit-backdrop-filter: blur(22px) saturate(1.65);
+  border: 1px solid var(--border);
+  box-shadow: 0 24px 64px rgba(2, 6, 30, 0.55), inset 0 1px 0 rgba(255,255,255,0.25);
+}
+.modal-card { border-radius: 24px; }
+.mode-switch, .input, .field select, .field input[type="number"], .field textarea, .model-select, .agent-composer textarea, .run-panel textarea {
+  background: rgba(255, 255, 255, 0.09);
+  backdrop-filter: blur(12px) saturate(1.4);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  border: 1px solid var(--border);
+}
+[data-theme="light"] .input, [data-theme="light"] .mode-switch, [data-theme="light"] .model-select { background: rgba(255, 255, 255, 0.62); }
+.session-item.active, .sidebar-link.active {
+  background: linear-gradient(120deg, rgba(34, 211, 238, 0.28), rgba(167, 139, 250, 0.26), rgba(232, 121, 249, 0.22));
+  border-color: rgba(255, 255, 255, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.25);
+}
+.session-item:hover, .sidebar-link:hover { background: rgba(255, 255, 255, 0.10); }
+.mode-btn.active { background: linear-gradient(120deg, rgba(34, 211, 238, 0.35), rgba(232, 121, 249, 0.32)); color: #ffffff; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.35); }
+[data-theme="light"] .mode-btn.active { color: #172554; }
+
+/* Аврора-кнопки и пузыри */
+.btn.primary, .send-btn, .update-pill {
+  background: linear-gradient(120deg, #22d3ee, #818cf8, #e879f9, #fbbf24);
+  background-size: 220% 220%;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  color: #ffffff;
+  box-shadow: 0 8px 24px rgba(129, 140, 248, 0.45), inset 0 1px 0 rgba(255,255,255,0.45);
+  animation: ny-shift 9s ease-in-out infinite alternate;
+}
+@keyframes ny-shift { from { background-position: 0% 40%; } to { background-position: 100% 60%; } }
+.btn.primary:hover, .send-btn:hover { filter: brightness(1.12) saturate(1.15); }
+.chip:hover { border-color: rgba(232, 121, 249, 0.65); box-shadow: 0 6px 18px rgba(232, 121, 249, 0.28); }
+.msg.user .msg-bubble {
+  background: linear-gradient(130deg, rgba(34, 211, 238, 0.85), rgba(129, 140, 248, 0.88), rgba(232, 121, 249, 0.85));
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 20px 20px 7px 20px;
+  color: #ffffff;
+  box-shadow: 0 10px 26px rgba(129, 140, 248, 0.42), inset 0 1px 0 rgba(255,255,255,0.4);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+[data-theme="light"] .msg.user .msg-bubble {
+  background: linear-gradient(130deg, rgba(165, 243, 252, 0.85), rgba(199, 210, 254, 0.85), rgba(245, 208, 254, 0.85));
+  color: #172554;
+}
+.chat-empty .hello {
+  background: linear-gradient(110deg, #67e8f9, #a5b4fc 34%, #f0abfc 66%, #fde68a);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.brand-mark {
+  background: linear-gradient(135deg, #22d3ee, #818cf8 48%, #e879f9 78%, #fbbf24);
+  color: #ffffff;
+  border-radius: 11px;
+  box-shadow: 0 6px 20px rgba(232, 121, 249, 0.5), inset 0 1px 0 rgba(255,255,255,0.5);
+}
+.composer {
+  border-radius: 26px;
+  background: linear-gradient(145deg, rgba(255,255,255,0.17), rgba(255,255,255,0.06));
+  backdrop-filter: blur(22px) saturate(1.7);
+  -webkit-backdrop-filter: blur(22px) saturate(1.7);
+  border: 1px solid rgba(255, 255, 255, 0.30);
+  box-shadow: 0 20px 48px rgba(2, 6, 30, 0.5), inset 0 1px 0 rgba(255,255,255,0.28);
+}
+.composer:focus-within { border-color: rgba(232, 121, 249, 0.65); box-shadow: 0 20px 48px rgba(2, 6, 30, 0.5), 0 0 0 4px rgba(34, 211, 238, 0.18); }
+.msg-bubble pre { background: rgba(4, 8, 28, 0.72); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-color: rgba(255,255,255,0.16); }
+.eye-indicator-canvas { filter: drop-shadow(0 0 22px rgba(232, 121, 249, 0.38)) drop-shadow(0 0 6px rgba(34, 211, 238, 0.35)); }
+::-webkit-scrollbar-thumb { background: linear-gradient(180deg, rgba(34,211,238,0.75), rgba(167,139,250,0.75), rgba(232,121,249,0.7)); border: 3px solid transparent; background-clip: padding-box; }
+::selection { background: rgba(232, 121, 249, 0.45); }
+.statusbar { font-variant-numeric: tabular-nums; }

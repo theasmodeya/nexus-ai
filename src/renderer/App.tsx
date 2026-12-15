@@ -32,6 +32,7 @@ import SettingsPage from './components/SettingsPage';
 import AgentsPage from './components/AgentsPage';
 import PluginsPage from './components/PluginsPage';
 import AsciiEyeLoader from './components/AsciiEyeLoader';
+import NewYearDecor from './components/NewYearDecor';
 
 type Page = 'main' | 'settings' | 'agents' | 'plugins';
 
@@ -1960,6 +1961,7 @@ export default function App() {
       onDragLeave={(e) => { e.preventDefault(); dragCounterRef.current--; if (dragCounterRef.current <= 0) { dragCounterRef.current = 0; setDragActive(false); } }}
       onDrop={(e) => { e.preventDefault(); dragCounterRef.current = 0; setDragActive(false); void handleFilesDropped(e.dataTransfer.files); }}
     >
+      <NewYearDecor />
       {dragActive && <div className="drop-overlay">📎 Отпустите файлы, чтобы прикрепить их сюда</div>}
       {showSplash && (
         <div className="splash-overlay">
