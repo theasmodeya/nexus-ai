@@ -973,7 +973,7 @@ button { cursor: pointer; }
 .persistent-eye-top .eye-indicator-canvas {
   width: min(720px, 92vw);
   height: auto;
-  margin-top: -165px;
+  margin-top: -185px;
   display: block;
   margin-left: auto;
   margin-right: auto;

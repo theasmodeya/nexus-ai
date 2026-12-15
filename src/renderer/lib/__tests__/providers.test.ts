@@ -52,6 +52,20 @@ describe('extractSSEPayloads', () => {
     ]);
   });
 
+  it('joins multi-line data payloads within one event', () => {
+    const text = [
+      'data: {"choices":[{"delta":',
+      'data: {"content":"ab"}}]}',
+      '',
+      'data: {"choices":[{"delta":{"content":"cd"}}]}',
+      '',
+    ].join('\n');
+    const payloads = extractSSEPayloads(text);
+    expect(payloads).toHaveLength(2);
+    expect(JSON.parse(payloads[0]).choices[0].delta.content).toBe('ab');
+    expect(JSON.parse(payloads[1]).choices[0].delta.content).toBe('cd');
+  });
+
   it('returns empty array when no data lines', () => {
     expect(extractSSEPayloads('event: message\n\n')).toEqual([]);
   });

@@ -601,6 +601,7 @@ export default function App() {
     const runId = ++chatRunCounterRef.current;
     chatRunRef.current = { runId, controller, sessionId: session.id, asstId };
     const isCurrent = () => chatRunRef.current?.runId === runId;
+    let partialText = '';
 
     const provider = getActiveProvider();
     const useDemo = !providerHasKey(provider);
@@ -683,6 +684,7 @@ export default function App() {
         for (let attemptIdx = 0; attemptIdx < 4; attemptIdx++) {
           const modelToTry = attemptCandidates[attemptIdx] || effectiveModel;
           acc = '';
+          partialText = '';
           flushed = '';
           capturedUsage = undefined;
           try {
@@ -697,6 +699,7 @@ export default function App() {
               onToken: (token) => {
                 if (!isCurrent()) return;
                 acc += token;
+                partialText = acc;
                 flushTokens(false);
               },
             });
@@ -753,6 +756,15 @@ export default function App() {
         updateSession(session!.id, (s) => ({
           ...s,
           messages: s.messages.map((m) => (m.id === asstId ? { ...m, content: m.content || 'Запрос остановлен.' } : m)),
+          updatedAt: Date.now(),
+        }));
+      } else if (partialText) {
+        // Сеть/таймаут оборвал стрим на середине: сохраняем уже принятый текст и честно помечаем обрыв.
+        updateSession(session!.id, (s) => ({
+          ...s,
+          messages: s.messages.map((m) =>
+            m.id === asstId ? { ...m, content: `${partialText}\n\n⚠ Ответ прервался (${err?.message || err}). Нажми «Заново», чтобы сгенерировать заново.` } : m
+          ),
           updatedAt: Date.now(),
         }));
       } else {

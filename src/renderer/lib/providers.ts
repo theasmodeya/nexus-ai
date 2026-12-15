@@ -14,6 +14,12 @@ export interface ChatRequest {
   timeoutMs?: number;
 }
 
+interface CallResult {
+  text: string;
+  /** ответ оборвался по лимиту вывода провайдера (MAX_TOKENS / length / max_tokens) */
+  truncated: boolean;
+}
+
 // Ориентировочные цены за 1M токенов (input/output, USD) для известных моделей.
 // Неизвестная модель -> цена не считается (undefined), токены всё равно показываем.
 const PRICE_TABLE: { match: RegExp; input: number; output: number }[] = [
@@ -137,16 +143,31 @@ async function fetchForStream(
   }
 }
 
-/** Чистый парсер SSE-строк: возвращает payload-ы после `data:` (без [DONE]). */
+/** Чистый парсер SSE-строк: возвращает payload-ы после `data:` (без [DONE]).
+ *  Несколько строк data: внутри одного события склеиваются через \n (по спецификации SSE). */
 export function extractSSEPayloads(text: string): string[] {
   const out: string[] = [];
+  let current: string[] = [];
+  const flush = () => {
+    if (!current.length) return;
+    const payload = current.join('\n').trim();
+    if (payload && payload !== '[DONE]') out.push(payload);
+    current = [];
+  };
   for (const rawLine of text.split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line.startsWith('data:')) continue;
-    const payload = line.slice(5).trim();
-    if (!payload || payload === '[DONE]') continue;
-    out.push(payload);
+    if (rawLine.startsWith('data:')) {
+      const piece = rawLine.slice(5).trimStart();
+      if (piece.trim() === '[DONE]') {
+        flush();
+        continue;
+      }
+      current.push(piece);
+    } else if (rawLine.trim() === '') {
+      flush();
+    }
+    // прочие строки события (event:, id:, комментарии) игнорируем, событие не рвём
   }
+  flush();
   return out;
 }
 
@@ -159,9 +180,22 @@ export async function readSSE(
   const reader = res.body?.getReader();
   if (!reader) return '';
   const decoder = new TextDecoder();
-  const idleTimeoutMs = opts?.idleTimeoutMs ?? 60000;
+  // Простой между токенами: думающие модели могут молчать дольше минуты.
+  const idleTimeoutMs = opts?.idleTimeoutMs ?? 120000;
   let buffer = '';
   let full = '';
+  const handlePayload = (payload: string) => {
+    try {
+      const json = JSON.parse(payload);
+      const token = pick(json);
+      if (token) {
+        full += token;
+        onToken(token);
+      }
+    } catch {
+      // ignore partial / non-json payloads
+    }
+  };
   try {
     while (true) {
       if (opts?.signal?.aborted) throw stoppedError();
@@ -185,18 +219,13 @@ export async function readSSE(
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split(/\r?\n/);
       buffer = lines.pop() || '';
-      for (const payload of extractSSEPayloads(lines.join('\n'))) {
-        try {
-          const json = JSON.parse(payload);
-          const token = pick(json);
-          if (token) {
-            full += token;
-            onToken(token);
-          }
-        } catch {
-          // ignore partial / non-json payloads
-        }
-      }
+      for (const payload of extractSSEPayloads(lines.join('\n'))) handlePayload(payload);
+    }
+    // Хвост потока: сервер мог закрыть соединение без финального перевода строки —
+    // недописанную последнюю строку тоже парсим, иначе теряем последние токены.
+    buffer += decoder.decode();
+    if (buffer.trim()) {
+      for (const payload of extractSSEPayloads(buffer)) handlePayload(payload);
     }
     return full || '(пустой ответ)';
   } catch (err: any) {
@@ -227,7 +256,7 @@ function toOpenAIMessages(messages: Message[], systemPrompt?: string) {
   return arr;
 }
 
-async function callGemini(req: ChatRequest): Promise<string> {
+async function callGemini(req: ChatRequest): Promise<CallResult> {
   const { provider, model, messages, systemPrompt, temperature = 0.7, stream, onToken, onUsage, signal, timeoutMs = 60000 } = req;
   if (!provider.apiKey) throw new Error('NO_KEY');
   const contents = messages
@@ -277,7 +306,7 @@ async function callGemini(req: ChatRequest): Promise<string> {
           totalTokens: Number(usageMeta.totalTokenCount || 0),
         }));
       }
-      return full;
+      return { text: full, truncated: finishReason === 'MAX_TOKENS' };
     } finally {
       handle.dispose();
     }
@@ -296,13 +325,13 @@ async function callGemini(req: ChatRequest): Promise<string> {
   if (!text) {
     const block = data?.promptFeedback?.blockReason || data?.candidates?.[0]?.finishReason;
     if (block) throw new Error(`Gemini не вернул текст (причина: ${block}).`);
-    return '(пустой ответ)';
+    return { text: '(пустой ответ)', truncated: false };
   }
   if (onToken) onToken(text);
-  return text;
+  return { text, truncated: String(data?.candidates?.[0]?.finishReason || '') === 'MAX_TOKENS' };
 }
 
-async function callAnthropic(req: ChatRequest): Promise<string> {
+async function callAnthropic(req: ChatRequest): Promise<CallResult> {
   const { provider, model, messages, systemPrompt, temperature = 0.7, stream, onToken, onUsage, signal, timeoutMs = 60000 } = req;
   if (!provider.apiKey) throw new Error('NO_KEY');
   const base = provider.baseUrl.replace(/\/$/, '');
@@ -340,16 +369,18 @@ async function callAnthropic(req: ChatRequest): Promise<string> {
       if (!res.ok) throw new Error(`Anthropic ${res.status}: ${await safeText(res)}`);
       let inputTokens = 0;
       let outputTokens = 0;
+      let stopReason = '';
       const full = await readSSE(res, (json) => {
         if (json?.type === 'message_start' && json?.message?.usage) inputTokens = Number(json.message.usage.input_tokens || 0);
         if (json?.type === 'message_delta' && json?.usage) outputTokens = Number(json.usage.output_tokens || 0);
+        if (json?.type === 'message_delta' && json?.delta?.stop_reason) stopReason = String(json.delta.stop_reason);
         const delta = json?.delta;
         return delta?.type === 'text_delta' && typeof delta.text === 'string' ? delta.text : '';
       }, onToken, { signal });
       if (onUsage && (inputTokens || outputTokens)) {
         onUsage(withUsageCost(model, { inputTokens, outputTokens, totalTokens: inputTokens + outputTokens }));
       }
-      return full;
+      return { text: full, truncated: stopReason === 'max_tokens' };
     } finally {
       handle.dispose();
     }
@@ -364,10 +395,10 @@ async function callAnthropic(req: ChatRequest): Promise<string> {
   }
   const text = (data?.content || []).filter((c: any) => c?.type === 'text').map((c: any) => c.text || '').join('') || '(пустой ответ)';
   if (onToken) onToken(text);
-  return text;
+  return { text, truncated: String(data?.stop_reason || '') === 'max_tokens' };
 }
 
-async function callOpenAICompatible(req: ChatRequest): Promise<string> {
+async function callOpenAICompatible(req: ChatRequest): Promise<CallResult> {
   const { provider, model, messages, systemPrompt, temperature = 0.7, stream, onToken, onUsage, signal, timeoutMs = 60000 } = req;
   const isOllama = provider.id === 'ollama';
   if (!isOllama && !provider.apiKey) throw new Error('NO_KEY');
@@ -401,8 +432,10 @@ async function callOpenAICompatible(req: ChatRequest): Promise<string> {
       if (!res.ok) throw new Error(`${provider.name} ${res.status}: ${await safeText(res)}`);
       let reasoning = '';
       let usageObj: any = null;
+      let finishReason = '';
       const full = await readSSE(res, (json) => {
         if (json?.usage) usageObj = json.usage;
+        if (json?.choices?.[0]?.finish_reason) finishReason = String(json.choices[0].finish_reason);
         const delta = json?.choices?.[0]?.delta;
         if (typeof delta?.reasoning_content === 'string') reasoning += delta.reasoning_content;
         const c = delta?.content;
@@ -422,9 +455,9 @@ async function callOpenAICompatible(req: ChatRequest): Promise<string> {
       // reasoning-only потоки (например DeepSeek R1): content пуст, но ход рассуждения есть
       if ((!full || full === '(пустой ответ)') && reasoning.trim()) {
         onToken!(reasoning);
-        return reasoning;
+        return { text: reasoning, truncated: finishReason === 'length' };
       }
-      return full;
+      return { text: full, truncated: finishReason === 'length' };
     } finally {
       handle.dispose();
     }
@@ -440,7 +473,7 @@ async function callOpenAICompatible(req: ChatRequest): Promise<string> {
   }
   const text = data?.choices?.[0]?.message?.content || data?.message?.content || '(пустой ответ)';
   if (onToken && text) onToken(text);
-  return text;
+  return { text, truncated: String(data?.choices?.[0]?.finish_reason || '') === 'length' };
 }
 
 async function safeText(res: Response) {
@@ -473,11 +506,64 @@ function friendlyProviderError(err: any, providerName: string, model: string): s
   return `${providerName}: ${msg}`;
 }
 
+const MAX_CONTINUATIONS = 3;
+
+function callProviderOnce(req: ChatRequest): Promise<CallResult> {
+  if (req.provider.id === 'gemini') return callGemini(req);
+  if (req.provider.id === 'anthropic') return callAnthropic(req);
+  return callOpenAICompatible(req);
+}
+
 export async function sendChat(req: ChatRequest): Promise<string> {
   try {
-    if (req.provider.id === 'gemini') return await callGemini(req);
-    if (req.provider.id === 'anthropic') return await callAnthropic(req);
-    return await callOpenAICompatible(req);
+    let messages = req.messages;
+    let acc = '';
+    let lastText = '';
+    let usageSum: TokenUsage | undefined;
+    const wrappedOnToken = req.onToken
+      ? (t: string) => {
+          acc += t;
+          req.onToken!(t);
+        }
+      : undefined;
+    const wrappedOnUsage = req.onUsage
+      ? (u: TokenUsage) => {
+          if (!usageSum) {
+            usageSum = { ...u };
+          } else {
+            usageSum = {
+              ...usageSum,
+              inputTokens: (usageSum.inputTokens || 0) + (u.inputTokens || 0),
+              outputTokens: (usageSum.outputTokens || 0) + (u.outputTokens || 0),
+              totalTokens: (usageSum.totalTokens || 0) + (u.totalTokens || 0),
+              costUsd: undefined,
+            };
+          }
+          req.onUsage!(withUsageCost(req.model, { ...usageSum }));
+        }
+      : undefined;
+
+    for (let attempt = 0; attempt <= MAX_CONTINUATIONS; attempt++) {
+      const r = await callProviderOnce({ ...req, messages, onToken: wrappedOnToken, onUsage: wrappedOnUsage });
+      lastText = r.text;
+      if (!req.onToken) acc += r.text;
+      if (!r.truncated) return acc || r.text;
+      if (attempt >= MAX_CONTINUATIONS) break;
+      if (req.signal?.aborted) throw stoppedError();
+      // Ответ оборвался по лимиту вывода провайдера: допрашиваем модель продолжить с места обрыва.
+      const soFar = acc || r.text;
+      messages = [
+        ...req.messages,
+        { id: `cont-${attempt}-a`, role: 'assistant', content: soFar, createdAt: Date.now() },
+        {
+          id: `cont-${attempt}-u`,
+          role: 'user',
+          content: 'Продолжи ответ ровно с того места, где он оборвался. Без повторов уже сказанного, без вступлений и пояснений — сразу с продолжения.',
+          createdAt: Date.now(),
+        },
+      ];
+    }
+    return acc || lastText;
   } catch (err: any) {
     if (req.signal?.aborted || err?.name === 'AbortError') throw stoppedError();
     throw new Error(friendlyProviderError(err, req.provider.name, req.model));

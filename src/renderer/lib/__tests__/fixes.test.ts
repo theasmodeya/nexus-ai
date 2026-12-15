@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { detectLanguageAndFile, extractCode, parseMultiFileOutput, runPipeline } from '../pipeline';
-import { estimateCost, findAvailableModel, isReasoningModel, providerHasKey, readSSE } from '../providers';
+import { estimateCost, findAvailableModel, isReasoningModel, providerHasKey, readSSE, sendChat } from '../providers';
 import { readingDurationMs, clampEyeSeconds } from '../eyeReading';
 import { computeLineDiff } from '../diff';
 import { bumpVersion, compareVersions, getUpdateKind, isPrereleaseVersion } from '../version';
@@ -55,6 +55,23 @@ describe('readSSE (whole stream)', () => {
     expect(tokens).toEqual(['При', 'вет']);
   });
 
+  it('flushes the final line even without a trailing newline', async () => {
+    const enc = new TextEncoder();
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(enc.encode('data: {"choices":[{"delta":{"content":"При"}}]}\n'));
+        // последняя строка без завершающего \n — сервер закрыл поток сразу после неё
+        controller.enqueue(enc.encode('data: {"choices":[{"delta":{"content":"вет"}}]}'));
+        controller.close();
+      },
+    });
+    const res = new Response(stream, { status: 200 });
+    const tokens: string[] = [];
+    const full = await readSSE(res, (json) => json?.choices?.[0]?.delta?.content || '', (t) => tokens.push(t), { idleTimeoutMs: 5000 });
+    expect(full).toBe('Привет');
+    expect(tokens).toEqual(['При', 'вет']);
+  });
+
   it('parses array-shaped delta content parts', async () => {
     const enc = new TextEncoder();
     const stream = new ReadableStream({
@@ -71,6 +88,48 @@ describe('readSSE (whole stream)', () => {
       return '';
     }, () => {});
     expect(full).toBe('ab');
+  });
+});
+
+describe('sendChat auto-continue on truncation', () => {
+  it('continues when the provider cuts the answer at the output limit (finish_reason=length)', async () => {
+    const enc = new TextEncoder();
+    const mkStream = (parts: string[]) =>
+      new ReadableStream({
+        start(controller) {
+          for (const p of parts) controller.enqueue(enc.encode(p));
+          controller.close();
+        },
+      });
+    const sse = (content: string, finish: string | null) =>
+      `data: {"choices":[{"delta":{"content":${JSON.stringify(content)}},"finish_reason":${finish ? JSON.stringify(finish) : 'null'}}]}\n`;
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(mkStream([sse('Hello ', null), sse('', 'length'), 'data: [DONE]\n']), { status: 200 }))
+      .mockResolvedValueOnce(new Response(mkStream([sse('world', null), sse('', 'stop'), 'data: [DONE]\n']), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const provider = { ...DEFAULT_SETTINGS.providers.find((p) => p.id === 'openai')!, apiKey: 'test-key-for-unit-test' };
+      const streamed: string[] = [];
+      const text = await sendChat({
+        provider,
+        model: 'gpt-4o-mini',
+        messages: [{ id: 'u1', role: 'user', content: 'Say hello world', createdAt: 1 }],
+        stream: true,
+        onToken: (t) => streamed.push(t),
+        timeoutMs: 5000,
+      });
+      expect(text).toBe('Hello world');
+      expect(streamed.join('')).toBe('Hello world');
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      // второй запрос содержит продолжение: роль assistant с первой половиной + user с просьбой продолжить
+      const secondBody = JSON.parse(fetchMock.mock.calls[1][1].body as string);
+      const roles = secondBody.messages.map((m: any) => m.role);
+      expect(roles).toEqual(['user', 'assistant', 'user']);
+      expect(secondBody.messages[1].content).toBe('Hello ');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

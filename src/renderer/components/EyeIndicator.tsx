@@ -38,6 +38,10 @@ export default function EyeIndicator(props: { phase: EyePhase; progress?: number
     let raf = 0;
     let frame = 0;
     let last = 0;
+    // Сглаживание: глаз плавно едет к целевой открытости/взгляду, а не прыгает.
+    let smoothOpen = 0;
+    let smoothLookX = 0;
+    let smoothLookY = 0;
 
     const render = (ts: number) => {
       raf = requestAnimationFrame(render);
@@ -68,8 +72,9 @@ export default function EyeIndicator(props: { phase: EyePhase; progress?: number
         lookX = 0;
         lookY = 0;
       } else if (phase === 'reading') {
-        // Быстрое открытие в начале чтения.
-        openness = progress < 0.12 ? progress / 0.12 : 1;
+        // Быстрое, но плавное открытие в начале чтения (smoothstep).
+        const openP = Math.min(1, progress / 0.12);
+        openness = openP * openP * (3 - 2 * openP);
         const lines = 4;
         const inLine = (progress * lines) % 1;
         lookX = -6 + 12 * inLine;
@@ -85,6 +90,13 @@ export default function EyeIndicator(props: { phase: EyePhase; progress?: number
         lookX = 0;
         lookY = 0;
       }
+
+      // Плавный переход к целевым значениям (открытие, моргания, движение взгляда).
+      const openTarget = Math.max(0, Math.min(1, openness));
+      smoothOpen += (openTarget - smoothOpen) * 0.16;
+      if (Math.abs(openTarget - smoothOpen) < 0.002) smoothOpen = openTarget;
+      smoothLookX += (lookX - smoothLookX) * 0.12;
+      smoothLookY += (lookY - smoothLookY) * 0.12;
 
       const cx = COLS / 2;
       const cy = ROWS / 2;
@@ -111,11 +123,11 @@ export default function EyeIndicator(props: { phase: EyePhase; progress?: number
           const dx = (c - cx) / 22;
           const dy = (r - cy) / 9.0;
           if (Math.abs(dx) >= 1) continue;
-          const lidLimit = (1 - dx * dx) * openness;
+          const lidLimit = (1 - dx * dx) * smoothOpen;
           if (Math.abs(dy) >= lidLimit) continue;
 
-          const px = (c - (cx + lookX)) / 7;
-          const py = (r - (cy + lookY)) / 3.5;
+          const px = (c - (cx + smoothLookX)) / 7;
+          const py = (r - (cy + smoothLookY)) / 3.5;
           const dist = Math.sqrt(px * px + py * py);
 
           let char: string;
