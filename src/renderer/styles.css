@@ -225,8 +225,8 @@ button { cursor: pointer; }
 .chat-layout { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; }
 .chat-messages { flex: 1; min-height: 0; overflow-y: auto; width: 100%; padding: 24px 24px 10px; display: flex; flex-direction: column; align-items: center; }
 .chat-messages-inner { width: 100%; max-width: 860px; display: flex; flex-direction: column; gap: 18px; padding-bottom: 10px; }
-.chat-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 40px 20px; min-height: 300px; }
-.chat-empty .hello { font-size: 38px; font-weight: 650; margin-bottom: 10px; background: linear-gradient(135deg, #dce2f0, #8d99b3); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.chat-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; justify-content: safe center; text-align: center; padding: 40px 20px; min-height: 300px; }
+.chat-empty .hello { font-size: 38px; font-weight: 650; line-height: 1.3; padding: 0.1em 0.12em; margin-bottom: 10px; background: linear-gradient(135deg, #dce2f0, #8d99b3); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
 .chat-empty .hello-sub { color: var(--text-muted); font-size: 16px; margin-bottom: 28px; }
 .suggestion-chips { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; max-width: 700px; }
 .chip {

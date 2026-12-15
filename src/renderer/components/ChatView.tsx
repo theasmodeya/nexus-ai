@@ -184,10 +184,18 @@ export default function ChatView(props: {
 
   const lastMessageContent = session?.messages[session.messages.length - 1]?.content;
   useEffect(() => {
+    const count = session?.messages.length || 0;
+    const hasCompareResults = (compareResults?.length || 0) > 0;
+    // Пустой чат: экран приветствия не должен уезжать под автопрокрутку вниз —
+    // если он выше области сообщений, заголовок иначе обрежется сверху.
+    if (count === 0 && !hasCompareResults) {
+      prevMsgCountRef.current = count;
+      if (messagesRef.current) messagesRef.current.scrollTop = 0;
+      return;
+    }
     // Скроллим вниз только если пользователь уже внизу (при стриме — без анимации,
     // чтобы не было наслаивающихся smooth-эффектов на каждый токен).
     if (!stickBottomRef.current) return;
-    const count = session?.messages.length || 0;
     const isNewMessage = count !== prevMsgCountRef.current;
     prevMsgCountRef.current = count;
     endRef.current?.scrollIntoView({ behavior: isNewMessage ? 'smooth' : 'auto' });
