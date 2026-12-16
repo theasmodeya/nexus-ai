@@ -427,9 +427,12 @@ export default function App() {
       if (chatRunRef.current) return; // на компьютере идёт генерация — не перебиваем её стрим
       const fresh = await hydrateState();
       if (!fresh) return;
-      setSettings(mergeSettings(fresh.settings));
+      // Настройки НЕ перезагружаем: на диске может ещё не быть последнего изменения
+      // (persist с дебаунсом 700 мс) — откат настроек выключал тумблер плагина обратно сразу после клика.
       setSessions(fresh.sessions || []);
-      if (fresh.activeSessionId) setActiveSessionId(fresh.activeSessionId);
+      if (fresh.activeSessionId && (fresh.sessions || []).some((s) => s.id === fresh.activeSessionId)) {
+        setActiveSessionId(fresh.activeSessionId);
+      }
     });
     return off;
   }, [hydrated]);

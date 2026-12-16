@@ -455,7 +455,7 @@ export function setPhoneEnabled(enabled: boolean): PhoneStatus {
     fileState.devices = [];
     stopServerLocked();
     saveFileState();
-    changed();
+    // changed() НЕ зовём: это не изменение чатов, а перезагрузка настроек в UI откатывала тумблер.
     return publicStatus();
   }
   rotateCodeNow(); // новое включение = новый код
@@ -464,10 +464,9 @@ export function setPhoneEnabled(enabled: boolean): PhoneStatus {
   if (rotationTimer) clearInterval(rotationTimer);
   rotationTimer = setInterval(() => {
     loadFileState();
-    if (fileState.enabled && isCodeExpired(fileState.codeExpiresAt)) { rotateCodeNow(); changed(); }
+    if (fileState.enabled && isCodeExpired(fileState.codeExpiresAt)) rotateCodeNow();
   }, 30_000);
   if (typeof rotationTimer.unref === 'function') rotationTimer.unref();
-  changed();
   return publicStatus();
 }
 
@@ -476,14 +475,12 @@ export function setPhoneInterval(hours: number): PhoneStatus {
   fileState.intervalHours = normalizeIntervalHours(hours);
   fileState.codeExpiresAt = codeExpiresAt(Date.now(), fileState.intervalHours);
   saveFileState();
-  changed();
   return publicStatus();
 }
 
 export function rotatePhoneCodeNow(): PhoneStatus {
   loadFileState();
   rotateCodeNow();
-  changed();
   return publicStatus();
 }
 
@@ -491,7 +488,6 @@ export function revokePhoneDevice(id: string): PhoneStatus {
   loadFileState();
   fileState.devices = fileState.devices.filter((d) => d.id !== id);
   saveFileState();
-  changed();
   return publicStatus();
 }
 
@@ -499,6 +495,5 @@ export function revokeAllPhoneDevices(): PhoneStatus {
   loadFileState();
   fileState.devices = [];
   saveFileState();
-  changed();
   return publicStatus();
 }
