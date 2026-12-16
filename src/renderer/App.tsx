@@ -2487,7 +2487,7 @@ export default function App() {
       )}
 
       {whatsNewOpen && getChangelog(appVersion) && (
-        <div className="modal-overlay" role="dialog" aria-modal="true" aria-label="Что нового">
+        <div className="modal-overlay" role="dialog" aria-modal="true" aria-label="Что нового" onClick={(e) => { if (e.target === e.currentTarget) closeWhatsNew(); }}>
           <div className="modal-card">
             <div className="modal-title">✨ Что нового в v{getChangelog(appVersion)!.version}</div>
             <div className="modal-text" style={{ marginBottom: 8 }}>{getChangelog(appVersion)!.title}</div>
@@ -2506,7 +2506,7 @@ export default function App() {
       )}
 
       {starPromptOpen && !whatsNewOpen && (
-        <div className="modal-overlay" role="dialog" aria-modal="true" aria-label="Поставь звезду на GitHub">
+        <div className="modal-overlay" role="dialog" aria-modal="true" aria-label="Поставь звезду на GitHub" onClick={(e) => { if (e.target === e.currentTarget) snoozeStarPrompt(); }}>
           <div className="modal-card">
             <div className="modal-title">⭐ Нравится Nexus AI?</div>
             <div className="modal-text" style={{ marginBottom: 8 }}>

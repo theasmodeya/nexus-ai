@@ -280,10 +280,17 @@ export default function PluginsPage(props: {
             </div>
           )}
         </div>
-        <label className="toggle" title={p.enabled ? 'Выключить' : 'Включить'}>
-          <input type="checkbox" checked={p.enabled} disabled={!!p.error} onChange={() => onToggle(p.id)} />
-          <span className="toggle-slider" />
-        </label>
+        <button
+          type="button"
+          className={`toggle-btn ${p.enabled ? 'on' : ''}`}
+          title={p.enabled ? 'Выключить' : 'Включить'}
+          aria-checked={p.enabled}
+          role="switch"
+          disabled={!!p.error}
+          onClick={() => onToggle(p.id)}
+        >
+          <span className="toggle-knob" />
+        </button>
       </div>
     );
   }
