@@ -24,6 +24,12 @@ class Prefs(ctx: Context) {
     var deviceName: String
         get() = sp.getString("deviceName", "") ?: ""
         set(v) { sp.edit().putString("deviceName", v).apply() }
+    var theme: String
+        get() = sp.getString("theme", "violet") ?: "violet"
+        set(v) { sp.edit().putString("theme", v).apply() }
+    var ignoredUpdateTag: String
+        get() = sp.getString("ignoredUpdateTag", "") ?: ""
+        set(v) { sp.edit().putString("ignoredUpdateTag", v).apply() }
 
     fun clearSession() {
         sp.edit().remove("token").remove("deviceId").apply()
@@ -38,6 +44,27 @@ fun normalizeBaseUrl(raw: String): String {
     if (s.endsWith("/")) s = s.dropLast(1)
     if (s.endsWith("/index.html")) s = s.removeSuffix("/index.html")
     return s
+}
+
+data class GithubRelease(
+    val tag: String,
+    val htmlUrl: String,
+    val apkUrl: String,
+    val apkName: String,
+    val apkVersion: String
+)
+
+/** Сравнение версий вида "0.3.5" > "0.3.4" (по числовым частям). */
+fun isNewerVersion(remote: String, current: String): Boolean {
+    fun parts(v: String): List<Int> =
+        v.trim().removePrefix("v").split(".").map { part -> part.takeWhile { it.isDigit() }.toIntOrNull() ?: 0 }
+    val r = parts(remote); val c = parts(current)
+    val n = maxOf(r.size, c.size)
+    for (i in 0 until n) {
+        val rv = r.getOrElse(i) { 0 }; val cv = c.getOrElse(i) { 0 }
+        if (rv != cv) return rv > cv
+    }
+    return false
 }
 
 object Api {
@@ -151,5 +178,43 @@ object Api {
             } catch (e: Exception) { /* служебная строка — пропускаем */ }
         }
         reader.close()
+    }
+
+    /**
+     * Последний релиз на GitHub и APK телефона из его ассетов.
+     * Ищем файл вида Nexus-AI-Phone-Android-X.Y.Z.apk; версию берём из имени файла,
+     * если не нашлась — из тега релиза.
+     */
+    fun latestAndroidRelease(): GithubRelease? {
+        val conn = open("https://api.github.com", "/repos/theasmodeya/nexus-ai/releases/latest", "", "GET", null)
+        conn.setRequestProperty("User-Agent", "NexusAI-Phone")
+        conn.setRequestProperty("Accept", "application/vnd.github+json")
+        val text = readBody(conn)
+        if (conn.responseCode !in 200..299) return null
+        val j = JSONObject(text)
+        val assets = j.optJSONArray("assets") ?: return null
+        var bestName = ""
+        var bestUrl = ""
+        for (i in 0 until assets.length()) {
+            val a = assets.optJSONObject(i) ?: continue
+            val name = a.optString("name")
+            if (!name.endsWith(".apk", ignoreCase = true)) continue
+            val url = a.optString("browser_download_url")
+            if (url.isEmpty()) continue
+            if (bestUrl.isEmpty() || name.contains("Phone", ignoreCase = true)) {
+                bestName = name
+                bestUrl = url
+                if (name.contains("Phone", ignoreCase = true)) break
+            }
+        }
+        if (bestUrl.isEmpty()) return null
+        val apkVersion = Regex("""(\d+\.\d+\.\d+)""").find(bestName)?.groupValues?.get(1) ?: ""
+        return GithubRelease(
+            tag = j.optString("tag_name"),
+            htmlUrl = j.optString("html_url"),
+            apkUrl = bestUrl,
+            apkName = bestName,
+            apkVersion = apkVersion
+        )
     }
 }

@@ -3,13 +3,19 @@ package com.nexusai.phone
 import android.Manifest
 import android.animation.ObjectAnimator
 import android.app.Activity
+import android.app.AlertDialog
+import android.app.DownloadManager
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.text.Editable
@@ -18,6 +24,9 @@ import android.text.InputType
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
+import android.view.WindowInsets
+import android.view.WindowManager
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
@@ -26,18 +35,28 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
+import android.widget.Toast
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import org.json.JSONObject
+import java.io.File
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.InetAddress
 import java.net.URL
 
-private val C_BG = Color.parseColor("#0B1020")
-private val C_PANEL = Color.parseColor("#121829")
-private val C_BORDER = Color.parseColor("#26304D")
-private val C_TEXT = Color.WHITE
+private var C_BG = Color.parseColor("#0B1020")
+private var C_BG2 = Color.parseColor("#171233")
+private var C_PANEL = Color.parseColor("#121829")
+private var C_BORDER = Color.parseColor("#26304D")
+private val C_TEXT = Color.parseColor("#E6E9EF")
 private val C_MUTED = Color.parseColor("#9AA3B2")
-private val C_ACCENT = Color.parseColor("#818CF8")
+private var C_ACCENT = Color.parseColor("#818CF8")
+private var C_ACCENT2 = Color.parseColor("#22D3EE")
 private val C_GREEN = Color.parseColor("#3ECF8E")
 private val C_RED = Color.parseColor("#F06A6A")
-private val C_USER_BUBBLE = Color.parseColor("#4F46E5")
+private val C_WARN = Color.parseColor("#F59E0B")
+private var C_USER_BUBBLE = Color.parseColor("#4F46E5")
 
 private val EFFORT_LABELS = arrayOf("Default", "Minimal", "Low", "Medium", "High", "Xhigh", "Max")
 private val EFFORT_IDS = arrayOf("default", "minimal", "low", "medium", "high", "xhigh", "max")
@@ -59,25 +78,179 @@ class MainActivity : Activity() {
     private lateinit var mainLayout: LinearLayout
     private lateinit var chatsTabBtn: Button
     private lateinit var learnTabBtn: Button
+    private lateinit var updateBar: LinearLayout
+    private lateinit var updateText: TextView
+    private var pendingRelease: GithubRelease? = null
+    private var downloadId: Long = -1
     private lateinit var chatsContent: LinearLayout
     private lateinit var learnContent: LinearLayout
     private lateinit var chatsListBox: LinearLayout
 
     // Chat screen
     private lateinit var chatLayout: LinearLayout
+    private lateinit var composerLayout: LinearLayout
     private lateinit var chatTitleTv: TextView
     private lateinit var messagesScroll: ScrollView
     private lateinit var messagesBox: LinearLayout
     private lateinit var modelSpinner: Spinner
     private lateinit var effortSpinner: Spinner
+    private lateinit var modelPill: TextView
+    private lateinit var effortPill: TextView
     private lateinit var inputEt: EditText
     private lateinit var sendBtn: Button
     private var currentChatId: String = ""
     private var sending = false
     private val modelKeys = mutableListOf<String>()
+
+    private val downloadReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1)
+            if (id == -1L || id != downloadId) return
+            try {
+                val file = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Nexus-AI-update.apk")
+                val uri = FileProvider.getUriForFile(this@MainActivity, packageName + ".fileprovider", file)
+                val install = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, "application/vnd.android.package-archive")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                startActivity(install)
+            } catch (e: Exception) {
+                Toast.makeText(this@MainActivity, "Скачано в «Загрузки» — установи APK вручную", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     private var modelsLoaded = false
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    /**
+     * Темы оформления. База у всех — палитра десктопного Nexus
+     * (styles.css: --bg #0f1115, --bg-panel #171b24, --border #2a3142,
+     * --text #e6e9ef, --accent #7c8cff). Меняется только акцент.
+     */
+    private fun applyTheme(name: String) {
+        C_BG = Color.parseColor("#0F1115"); C_BG2 = Color.parseColor("#151821")
+        C_PANEL = Color.parseColor("#171B24"); C_BORDER = Color.parseColor("#2A3142")
+        C_USER_BUBBLE = Color.parseColor("#232A3A")
+        when (name) {
+            "ocean" -> {
+                C_ACCENT = Color.parseColor("#6AB7FF"); C_ACCENT2 = Color.parseColor("#4AD6A3")
+            }
+            "sunset" -> {
+                C_ACCENT = Color.parseColor("#FB923C"); C_ACCENT2 = Color.parseColor("#F472B6")
+            }
+            "mint" -> {
+                C_ACCENT = Color.parseColor("#3ECF8E"); C_ACCENT2 = Color.parseColor("#A3E635")
+            }
+            "graphite" -> {
+                C_ACCENT = Color.parseColor("#9AA3B2"); C_ACCENT2 = Color.parseColor("#E6E9EF")
+            }
+            else -> { // violet = дефолт десктопа Nexus: акцент #7c8cff, логотип -> #4ad6a3
+                C_ACCENT = Color.parseColor("#7C8CFF"); C_ACCENT2 = Color.parseColor("#4AD6A3")
+            }
+        }
+    }
+
+    /** Градиентные «грани» в стиле Google Gemini: синий -> фиолетовый -> розовый. */
+    private fun geminiGradient(radiusDp: Int = 0): GradientDrawable {
+        val d = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(
+                Color.parseColor("#4285F4"),
+                Color.parseColor("#9B72CB"),
+                Color.parseColor("#D96570")
+            )
+        )
+        d.shape = GradientDrawable.RECTANGLE
+        d.cornerRadius = dp(radiusDp).toFloat()
+        return d
+    }
+
+    private fun ovalGradient(c1: Int, c2: Int): GradientDrawable {
+        val d = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(c1, c2))
+        d.shape = GradientDrawable.OVAL
+        return d
+    }
+
+    private fun geminiOval(): GradientDrawable {
+        val d = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(Color.parseColor("#4285F4"), Color.parseColor("#9B72CB"), Color.parseColor("#D96570"))
+        )
+        d.shape = GradientDrawable.OVAL
+        return d
+    }
+
+    /** Пилюльная кнопка в стиле Claude/Nexus: тёмная или акцентная, радиус «таблетка». */
+    private fun pillButton(text: String, primary: Boolean = false): TextView {
+        val t = TextView(this)
+        t.text = text
+        t.gravity = Gravity.CENTER
+        t.textSize = 14f
+        t.setTypeface(t.typeface, android.graphics.Typeface.BOLD)
+        t.maxLines = 1
+        t.ellipsize = android.text.TextUtils.TruncateAt.END
+        t.setPadding(dp(14), dp(9), dp(14), dp(9))
+        if (primary) {
+            t.background = gradientBg(C_ACCENT, C_ACCENT2, 999)
+            t.setTextColor(Color.WHITE)
+        } else {
+            t.background = roundBg(Color.parseColor("#1C2230"), Color.parseColor("#343D52"), 999)
+            t.setTextColor(Color.parseColor("#DFE3EB"))
+        }
+        t.isClickable = true
+        return t
+    }
+
+    /** Круглый градиентный бейдж с искрой (логотип/герой-пусто). */
+    private fun heroBadge(sizeDp: Int = 64, textSize: Float = 30f): TextView {
+        val t = TextView(this)
+        t.text = "✦"
+        t.textSize = textSize
+        t.gravity = Gravity.CENTER
+        t.setTextColor(Color.WHITE)
+        t.background = geminiOval()
+        t.layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)).apply { rightMargin = dp(10) }
+        return t
+    }
+
+    /** Пузырь пользователя как на десктопе: #232a3a, радиусы 16/16/4/16. */
+    private fun userBubbleBg(): GradientDrawable {
+        val d = GradientDrawable()
+        d.shape = GradientDrawable.RECTANGLE
+        val r16 = dp(16).toFloat(); val r4 = dp(4).toFloat()
+        d.cornerRadii = floatArrayOf(r16, r16, r16, r16, r4, r4, r16, r16)
+        d.setColor(Color.parseColor("#232A3A"))
+        d.setStroke(dp(1), Color.parseColor("#323B52"))
+        return d
+    }
+
+    /** Аватар 30dp как на десктопе: модель — градиент «N», пользователь — тёмный «Вы». */
+    private fun avatarView(text: String, isUser: Boolean): TextView {
+        val t = TextView(this)
+        t.text = text
+        t.textSize = 11f
+        t.gravity = Gravity.CENTER
+        t.setTypeface(t.typeface, android.graphics.Typeface.BOLD)
+        if (isUser) {
+            t.setTextColor(Color.parseColor("#D7DCE7"))
+            t.background = roundBg(Color.parseColor("#2A3142"), null, 8)
+        } else {
+            t.setTextColor(Color.parseColor("#111111"))
+            t.background = gradientBg(Color.parseColor("#7C8CFF"), Color.parseColor("#4AD6A3"), 8)
+        }
+        val lp = LinearLayout.LayoutParams(dp(30), dp(30))
+        if (isUser) lp.leftMargin = dp(10) else lp.rightMargin = dp(10)
+        t.layoutParams = lp
+        return t
+    }
+
+    private fun gradientBg(c1: Int = C_BG, c2: Int = C_BG2, radiusDp: Int = 0): GradientDrawable {
+        val d = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(c1, c2))
+        d.shape = GradientDrawable.RECTANGLE
+        d.cornerRadius = dp(radiusDp).toFloat()
+        return d
+    }
 
     private fun roundBg(color: Int, stroke: Int? = null, radiusDp: Int = 14): GradientDrawable {
         val d = GradientDrawable()
@@ -108,7 +281,7 @@ class MainActivity : Activity() {
         b.text = text
         b.textSize = 16f
         b.setTextColor(Color.WHITE)
-        b.background = roundBg(bg)
+        b.background = if (bg == C_ACCENT) gradientBg(C_ACCENT, C_ACCENT2, 14) else roundBg(bg)
         b.isAllCaps = false
         return b
     }
@@ -128,10 +301,11 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
+        applyTheme(prefs.theme)
         window.statusBarColor = C_BG
 
         val root = FrameLayout(this)
-        root.setBackgroundColor(C_BG)
+        root.background = gradientBg()
         pairLayout = buildPairScreen()
         mainLayout = buildMainScreen()
         chatLayout = buildChatScreen()
@@ -140,6 +314,23 @@ class MainActivity : Activity() {
         root.addView(mainLayout)
         root.addView(chatLayout)
         setContentView(root)
+        ContextCompat.registerReceiver(
+            this, downloadReceiver,
+            IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+
+        // Клавиатура не загораживает строку ввода: на API 30+ поднимаем композер
+        // на высоту клавиатуры через WindowInsets, на старых — adjustResize (манифест).
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
+            root.setOnApplyWindowInsetsListener { _, insets ->
+                val imeBottom = insets.getInsets(WindowInsets.Type.ime()).bottom
+                val navBottom = insets.getInsets(WindowInsets.Type.navigationBars()).bottom
+                composerLayout.setPadding(dp(12), dp(8), dp(12), dp(12) + maxOf(imeBottom, navBottom))
+                insets
+            }
+        }
 
         addressEt.setText(prefs.baseUrl)
         val savedName = prefs.deviceName
@@ -157,14 +348,29 @@ class MainActivity : Activity() {
         } else {
             showPair("")
         }
+
+        checkForUpdates(false)
+    }
+
+    override fun onDestroy() {
+        try { unregisterReceiver(downloadReceiver) } catch (e: Exception) { /* уже снят */ }
+        super.onDestroy()
     }
 
     // ---------- Pair screen ----------
     private fun buildPairScreen(): LinearLayout {
         val col = LinearLayout(this)
         col.orientation = LinearLayout.VERTICAL
-        col.setPadding(dp(24), dp(64), dp(24), dp(24))
+        col.background = roundBg(C_PANEL, null, 24)
+        col.setPadding(dp(22), dp(26), dp(22), dp(22))
         col.gravity = Gravity.CENTER_HORIZONTAL
+
+        val sparkle = heroBadge(64, 30f)
+        sparkle.layoutParams = LinearLayout.LayoutParams(dp(64), dp(64)).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            bottomMargin = dp(10)
+        }
+        col.addView(sparkle)
 
         val title = label("Nexus AI на телефоне", 26f, C_ACCENT, true)
         title.gravity = Gravity.CENTER
@@ -172,6 +378,10 @@ class MainActivity : Activity() {
         val sub = label("Компьютер — хозяин. Включи на нём плагин «Телефон» и введи код из пяти квадратиков (или наведи камеру на QR). Телефон останется на связи, пока ты не завершишь сессию на компьютере.", 15f, C_MUTED)
         sub.gravity = Gravity.CENTER
         col.addView(sub, matchParams(10))
+
+        val findBtn = button("🔎 Найти компьютер автоматически")
+        findBtn.setOnClickListener { findComputer() }
+        col.addView(findBtn, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(18) })
 
         addressEt = field("Адрес компьютера, напр. http://192.168.1.5:47831")
         addressEt.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
@@ -224,13 +434,24 @@ class MainActivity : Activity() {
         col.addView(pairMsg, matchParams(16))
 
         val scanBtn = button("📷 Сканировать QR с компьютера", C_PANEL)
+        scanBtn.background = geminiGradient(14)
         scanBtn.setOnClickListener { onScanClicked() }
-        col.addView(scanBtn, matchParams(8))
+        col.addView(scanBtn, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
 
         val hint = label("Нет камеры или QR не читается? Впиши адрес компьютера вручную и код пятью квадратиками выше.", 13f, C_MUTED)
         hint.gravity = Gravity.CENTER
         col.addView(hint, matchParams(16))
-        return col
+
+        // Карточка подключения с градиентной рамкой-«гранями» в стиле Google Gemini
+        val outer = LinearLayout(this)
+        outer.orientation = LinearLayout.VERTICAL
+        outer.background = geminiGradient(26)
+        outer.setPadding(dp(2), dp(2), dp(2), dp(2))
+        outer.layoutParams = FrameLayout.LayoutParams(-1, -2).apply {
+            setMargins(dp(16), dp(28), dp(16), dp(24))
+        }
+        outer.addView(col, LinearLayout.LayoutParams(-1, -2))
+        return outer
     }
 
     private fun resetBoxColors() {
@@ -253,6 +474,40 @@ class MainActivity : Activity() {
     }
 
     private fun codeValue(): String = boxes.joinToString("") { it.text.toString() }.uppercase()
+
+    /** Авто-поиск компьютера в локальной сети: UDP broadcast, отвечает phoneServer на компе. */
+    private fun findComputer() {
+        pairMsg.text = "Ищу компьютер в вашей сети…"
+        pairMsg.setTextColor(C_MUTED)
+        Thread {
+            var found = ""
+            try {
+                val socket = DatagramSocket()
+                socket.broadcast = true
+                socket.soTimeout = 6000
+                val data = "NEXUS_PHONE_DISCOVERY".toByteArray(Charsets.UTF_8)
+                socket.send(DatagramPacket(data, data.size, InetAddress.getByName("255.255.255.255"), 47832))
+                val buf = ByteArray(512)
+                val resp = DatagramPacket(buf, buf.size)
+                socket.receive(resp)
+                val text = String(resp.data, 0, resp.length, Charsets.UTF_8).trim()
+                if (text.startsWith("NEXUS_PHONE_URL=")) found = text.removePrefix("NEXUS_PHONE_URL=")
+                socket.close()
+            } catch (e: Exception) { /* ниже покажем подсказку */ }
+            runOnUiThread {
+                if (found.isNotEmpty()) {
+                    addressEt.setText(found)
+                    prefs.baseUrl = found
+                    pairMsg.text = "Компьютер найден: $found — теперь введите код с экрана компьютера."
+                    pairMsg.setTextColor(C_GREEN)
+                    boxes.firstOrNull()?.requestFocus()
+                } else {
+                    pairMsg.text = "Не нашёл компьютер автоматически. Проверьте: одна сеть, на компьютере включён плагин «Телефон», либо впишите адрес/QR вручную ниже."
+                    pairMsg.setTextColor(C_RED)
+                }
+            }
+        }.start()
+    }
 
     private fun tryPair() {
         if (pairing) return
@@ -355,44 +610,105 @@ class MainActivity : Activity() {
     private fun buildMainScreen(): LinearLayout {
         val col = LinearLayout(this)
         col.orientation = LinearLayout.VERTICAL
-        col.setBackgroundColor(C_BG)
+        col.background = gradientBg()
 
         val header = LinearLayout(this)
         header.orientation = LinearLayout.HORIZONTAL
         header.setPadding(dp(16), dp(14), dp(16), dp(10))
+        header.addView(heroBadge(36, 17f))
         val logo = label("Nexus AI", 19f, C_TEXT, true)
         logo.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
         header.addView(logo)
+        val themeBtn = button("🎨", C_PANEL)
+        themeBtn.background = roundBg(Color.parseColor("#1C2230"), Color.parseColor("#343D52"), 999)
+        themeBtn.setPadding(dp(12), dp(8), dp(12), dp(8))
+        themeBtn.setOnClickListener {
+            val names = arrayOf("Фиолетовая", "Океан", "Закат", "Мятная", "Графит")
+            val ids = arrayOf("violet", "ocean", "sunset", "mint", "graphite")
+            AlertDialog.Builder(this)
+                .setTitle("Тема оформления")
+                .setItems(names) { _, which ->
+                    prefs.theme = ids[which]
+                    applyTheme(ids[which])
+                    recreate()
+                }
+                .show()
+        }
+        header.addView(themeBtn)
+
+        val refreshBtn = button("⟳", C_PANEL)
+        refreshBtn.background = roundBg(Color.parseColor("#1C2230"), Color.parseColor("#343D52"), 999)
+        refreshBtn.setPadding(dp(12), dp(8), dp(12), dp(8))
+        refreshBtn.setOnClickListener {
+            modelsLoaded = false
+            loadModels()
+            refreshChats()
+            checkForUpdates(true)
+            Toast.makeText(this, "Обновлено", Toast.LENGTH_SHORT).show()
+        }
+        val refreshParams = LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) }
+        header.addView(refreshBtn, refreshParams)
+
         val disconnect = button("Отключить", C_PANEL)
+        disconnect.background = roundBg(Color.TRANSPARENT, null, 999)
+        disconnect.setTextColor(C_MUTED)
         disconnect.textSize = 13f
         disconnect.setPadding(dp(12), dp(6), dp(12), dp(6))
         disconnect.setOnClickListener {
             prefs.clearSession()
             showPair("Телефон отключён. Чтобы снова подключиться, введите новый код с компьютера.")
         }
-        header.addView(disconnect)
+        val disconnectParams = LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) }
+        header.addView(disconnect, disconnectParams)
         col.addView(header)
+
+        updateBar = LinearLayout(this)
+        updateBar.orientation = LinearLayout.HORIZONTAL
+        updateBar.gravity = Gravity.CENTER_VERTICAL
+        updateBar.background = roundBg(Color.parseColor("#1C2230"), Color.parseColor("#3A4460"), 12)
+        updateBar.setPadding(dp(14), dp(10), dp(10), dp(10))
+        updateText = label("", 14f, C_TEXT, true)
+        updateBar.addView(updateText, LinearLayout.LayoutParams(0, -2, 1f))
+        val downloadUpdateBtn = button("Скачать")
+        downloadUpdateBtn.setPadding(dp(12), dp(8), dp(12), dp(8))
+        downloadUpdateBtn.setOnClickListener { pendingRelease?.let { startUpdateDownload(it) } }
+        updateBar.addView(downloadUpdateBtn, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) })
+        val hideUpdateBtn = button("✕", C_PANEL)
+        hideUpdateBtn.setPadding(dp(10), dp(8), dp(10), dp(8))
+        hideUpdateBtn.setOnClickListener {
+            pendingRelease?.let { prefs.ignoredUpdateTag = it.tag }
+            updateBar.visibility = View.GONE
+        }
+        updateBar.addView(hideUpdateBtn, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) })
+        updateBar.visibility = View.GONE
+        col.addView(updateBar, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(16), 0, dp(16), dp(10)) })
 
         val tabs = LinearLayout(this)
         tabs.orientation = LinearLayout.HORIZONTAL
-        tabs.setPadding(dp(16), 0, dp(16), dp(10))
-        chatsTabBtn = button("💬 Чаты", C_ACCENT)
-        chatsTabBtn.layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(8) }
-        learnTabBtn = button("📚 Обучение", C_PANEL)
+        tabs.background = roundBg(Color.parseColor("#0D0F14"), C_BORDER, 12)
+        tabs.setPadding(dp(3), dp(3), dp(3), dp(3))
+        chatsTabBtn = button("Чаты", C_PANEL)
+        chatsTabBtn.layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(4) }
+        chatsTabBtn.background = roundBg(Color.parseColor("#1C2230"), Color.parseColor("#3A4460"), 10)
+        chatsTabBtn.setTextColor(C_TEXT)
+        learnTabBtn = button("Обучение", C_PANEL)
         learnTabBtn.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        learnTabBtn.background = roundBg(Color.TRANSPARENT, null, 10)
+        learnTabBtn.setTextColor(C_MUTED)
         chatsTabBtn.setOnClickListener { showTab(true) }
         learnTabBtn.setOnClickListener { showTab(false) }
         tabs.addView(chatsTabBtn)
         tabs.addView(learnTabBtn)
-        col.addView(tabs)
+        col.addView(tabs, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(16), 0, dp(16), dp(10)) })
 
         // Chats content
         chatsContent = LinearLayout(this)
         chatsContent.orientation = LinearLayout.VERTICAL
         chatsContent.setPadding(dp(16), dp(4), dp(16), dp(16))
         val newChatBtn = button("+ Новый чат")
+        newChatBtn.textSize = 16f
         newChatBtn.setOnClickListener { createChat() }
-        chatsContent.addView(newChatBtn, matchParams())
+        chatsContent.addView(newChatBtn, LinearLayout.LayoutParams(-1, dp(52)))
         val scroll = ScrollView(this)
         chatsListBox = LinearLayout(this)
         chatsListBox.orientation = LinearLayout.VERTICAL
@@ -422,11 +738,69 @@ class MainActivity : Activity() {
         return col
     }
 
+    private fun currentAppVersion(): String =
+        try { packageManager.getPackageInfo(packageName, 0).versionName ?: "0.0.0" } catch (e: Exception) { "0.0.0" }
+
+    /** Проверяет последний релиз на GitHub; если версия APK в релизе новее — показывает плашку. */
+    private fun checkForUpdates(manual: Boolean) {
+        Thread {
+            var release: GithubRelease? = null
+            var newer = false
+            var error = ""
+            try {
+                release = Api.latestAndroidRelease()
+                if (release != null) {
+                    val remote = release.apkVersion.ifEmpty { release.tag.removePrefix("v") }
+                    newer = isNewerVersion(remote, currentAppVersion())
+                }
+            } catch (e: Exception) {
+                error = e.message ?: ""
+            }
+            val rel = release
+            runOnUiThread {
+                when {
+                    rel != null && newer && prefs.ignoredUpdateTag != rel.tag -> {
+                        pendingRelease = rel
+                        updateText.text = "Доступно обновление ${rel.tag} (${rel.apkName})"
+                        updateBar.visibility = View.VISIBLE
+                    }
+                    manual && rel != null -> Toast.makeText(this, "Уже последняя версия (${currentAppVersion()})", Toast.LENGTH_LONG).show()
+                    manual -> Toast.makeText(this, "Не удалось проверить GitHub" + if (error.isNotEmpty()) ": $error" else "", Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
+    }
+
+    private fun startUpdateDownload(release: GithubRelease) {
+        if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+            Toast.makeText(this, "Разреши установку обновлений в настройках приложения", Toast.LENGTH_LONG).show()
+            try {
+                startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            } catch (e: Exception) { /* пользователь сам найдёт настройку */ }
+            return
+        }
+        try {
+            val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            val req = DownloadManager.Request(Uri.parse(release.apkUrl))
+                .setTitle("Nexus AI " + release.tag)
+                .setDescription("Обновление телефона Nexus AI")
+                .setMimeType("application/vnd.android.package-archive")
+                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "Nexus-AI-update.apk")
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            downloadId = dm.enqueue(req)
+            Toast.makeText(this, "Скачиваю обновление с GitHub…", Toast.LENGTH_LONG).show()
+        } catch (e: Exception) {
+            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.htmlUrl))) } catch (_: Exception) { /* нет браузера */ }
+        }
+    }
+
     private fun showTab(chats: Boolean) {
         chatsContent.visibility = if (chats) View.VISIBLE else View.GONE
         learnContent.visibility = if (chats) View.GONE else View.VISIBLE
-        chatsTabBtn.background = roundBg(if (chats) C_ACCENT else C_PANEL)
-        learnTabBtn.background = roundBg(if (chats) C_PANEL else C_ACCENT)
+        chatsTabBtn.background = if (chats) roundBg(Color.parseColor("#1C2230"), Color.parseColor("#3A4460"), 10) else roundBg(Color.TRANSPARENT, null, 10)
+        learnTabBtn.background = if (chats) roundBg(Color.TRANSPARENT, null, 10) else roundBg(Color.parseColor("#1C2230"), Color.parseColor("#3A4460"), 10)
+        chatsTabBtn.setTextColor(if (chats) C_TEXT else C_MUTED)
+        learnTabBtn.setTextColor(if (chats) C_MUTED else C_TEXT)
         if (chats) refreshChats()
     }
 
@@ -437,7 +811,18 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     chatsListBox.removeAllViews()
                     if (chats.length() == 0) {
-                        chatsListBox.addView(label("Чатов пока нет. Создай первый выше — или напиши с компьютера, он появится здесь.", 15f, C_MUTED))
+                        val empty = LinearLayout(this)
+                        empty.orientation = LinearLayout.VERTICAL
+                        empty.gravity = Gravity.CENTER_HORIZONTAL
+                        empty.setPadding(0, dp(48), 0, 0)
+                        val badge = heroBadge(56, 26f)
+                        (badge.layoutParams as? LinearLayout.LayoutParams)?.rightMargin = 0
+                        empty.addView(badge)
+                        empty.addView(label("Чатов пока нет", 18f, C_TEXT, true), matchParams(12))
+                        val emptySub = label("Создай первый выше — или напиши с компьютера, он появится здесь.", 14f, C_MUTED)
+                        emptySub.gravity = Gravity.CENTER
+                        empty.addView(emptySub, matchParams(6))
+                        chatsListBox.addView(empty)
                     }
                     for (i in 0 until chats.length()) {
                         val c = chats.optJSONObject(i) ?: continue
@@ -445,16 +830,26 @@ class MainActivity : Activity() {
                         val title = c.optString("title").ifEmpty { "Новый чат" }
                         val count = c.optInt("messageCount")
                         val row = LinearLayout(this)
-                        row.orientation = LinearLayout.VERTICAL
-                        row.background = roundBg(C_PANEL, C_BORDER, 14)
-                        row.setPadding(dp(16), dp(13), dp(16), dp(13))
-                        row.addView(label(title, 16f, C_TEXT, true))
-                        row.addView(label("$count сообщений", 12f, C_MUTED), matchParams(3))
+                        row.orientation = LinearLayout.HORIZONTAL
+                        row.gravity = Gravity.CENTER_VERTICAL
+                        row.setPadding(dp(4), dp(14), dp(4), dp(14))
+                        row.addView(heroBadge(38, 18f))
+                        val textCol = LinearLayout(this)
+                        textCol.orientation = LinearLayout.VERTICAL
+                        textCol.addView(label(title, 16f, C_TEXT, true))
+                        textCol.addView(label("$count сообщений", 12f, C_MUTED), matchParams(3))
+                        row.addView(textCol, LinearLayout.LayoutParams(0, -2, 1f))
+                        row.addView(label("›", 22f, C_MUTED))
                         row.isClickable = true
                         row.setOnClickListener { openChat(id, title) }
                         val lp = LinearLayout.LayoutParams(-1, -2)
-                        lp.bottomMargin = dp(10)
                         chatsListBox.addView(row, lp)
+                        val divider = View(this)
+                        divider.setBackgroundColor(Color.parseColor("#232938"))
+                        val dlp = LinearLayout.LayoutParams(-1, dp(1)).apply {
+                            leftMargin = dp(56); bottomMargin = dp(10)
+                        }
+                        chatsListBox.addView(divider, dlp)
                     }
                 }
             } catch (e: ApiException) {
@@ -491,86 +886,213 @@ class MainActivity : Activity() {
     private fun buildChatScreen(): LinearLayout {
         val col = LinearLayout(this)
         col.orientation = LinearLayout.VERTICAL
-        col.setBackgroundColor(C_BG)
+        col.background = gradientBg()
 
         val header = LinearLayout(this)
         header.orientation = LinearLayout.HORIZONTAL
         header.setPadding(dp(12), dp(12), dp(16), dp(8))
-        val back = button("← Чаты", C_PANEL)
-        back.textSize = 14f
-        back.setPadding(dp(12), dp(7), dp(12), dp(7))
+        val back = button("←", C_PANEL)
+        back.background = roundBg(Color.parseColor("#1C2230"), Color.parseColor("#343D52"), 999)
+        back.textSize = 18f
+        back.setPadding(dp(15), dp(8), dp(15), dp(8))
         back.setOnClickListener { showMain(); showTab(true) }
         header.addView(back)
         chatTitleTv = label("Чат", 17f, C_TEXT, true)
-        chatTitleTv.setPadding(dp(12), dp(6), 0, 0)
+        chatTitleTv.gravity = Gravity.CENTER
+        chatTitleTv.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
         header.addView(chatTitleTv)
+        header.addView(View(this), LinearLayout.LayoutParams(dp(48), dp(2)))
         col.addView(header)
 
         messagesScroll = ScrollView(this)
         messagesBox = LinearLayout(this)
         messagesBox.orientation = LinearLayout.VERTICAL
-        messagesBox.setPadding(dp(14), dp(10), dp(14), dp(10))
+        messagesBox.setPadding(dp(16), dp(14), dp(16), dp(10))
         messagesScroll.addView(messagesBox)
         col.addView(messagesScroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
+        // Composer как на десктопе/в Claude: одна карточка, внутри поле и ряд действий
         val composer = LinearLayout(this)
+        composerLayout = composer
+        composer.elevation = dp(10).toFloat()
         composer.orientation = LinearLayout.VERTICAL
-        composer.setPadding(dp(12), dp(8), dp(12), dp(12))
-        composer.background = roundBg(Color.parseColor("#0D1322"), C_BORDER, 0)
+        composer.setPadding(dp(14), dp(10), dp(12), dp(10))
+        composer.background = roundBg(Color.parseColor("#181D28"), Color.parseColor("#343D52"), 20)
 
-        val selRow = LinearLayout(this)
-        selRow.orientation = LinearLayout.HORIZONTAL
+        inputEt = EditText(this)
+        inputEt.hint = "Напиши, что сделать…"
+        inputEt.setHintTextColor(Color.parseColor("#727C92"))
+        inputEt.setTextColor(C_TEXT)
+        inputEt.textSize = 16f
+        inputEt.background = roundBg(Color.TRANSPARENT, null, 12)
+        inputEt.setPadding(dp(4), dp(6), dp(4), dp(6))
+        inputEt.minLines = 1
+        inputEt.maxLines = 4
+        composer.addView(inputEt, LinearLayout.LayoutParams(-1, -2))
+
+        val bottomRow = LinearLayout(this)
+        bottomRow.orientation = LinearLayout.HORIZONTAL
+        bottomRow.gravity = Gravity.CENTER_VERTICAL
+        val photoBtn = button("📷", C_PANEL)
+        photoBtn.background = roundBg(Color.parseColor("#232A3A"), Color.parseColor("#323B52"), 999)
+        photoBtn.setPadding(dp(12), dp(9), dp(12), dp(9))
+        photoBtn.setOnClickListener {
+            Toast.makeText(this, "Фото добавим позже — пока только текст и код", Toast.LENGTH_LONG).show()
+        }
+        bottomRow.addView(photoBtn, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(8) })
+
+        // Спиннеры остаются скрытой логикой выбора, пользователю показываем пилюли как в Claude
         modelSpinner = Spinner(this)
-        modelSpinner.layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(8) }
+        modelSpinner.visibility = View.GONE
         effortSpinner = Spinner(this)
-        effortSpinner.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        effortSpinner.visibility = View.GONE
         effortSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, EFFORT_LABELS).apply {
             setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         }
-        selRow.addView(modelSpinner)
-        selRow.addView(effortSpinner)
-        composer.addView(selRow, matchParams())
+        bottomRow.addView(modelSpinner)
+        bottomRow.addView(effortSpinner)
 
-        val inputRow = LinearLayout(this)
-        inputRow.orientation = LinearLayout.HORIZONTAL
-        inputEt = EditText(this)
-        inputEt.hint = "Напиши, что сделать…"
-        inputEt.setHintTextColor(C_MUTED)
-        inputEt.setTextColor(C_TEXT)
-        inputEt.textSize = 16f
-        inputEt.background = roundBg(C_PANEL, C_BORDER, 14)
-        inputEt.setPadding(dp(14), dp(10), dp(14), dp(10))
-        inputEt.minLines = 1
-        inputEt.maxLines = 4
-        inputEt.layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(8) }
-        sendBtn = button("Отправить")
-        sendBtn.setPadding(dp(16), dp(10), dp(16), dp(10))
+        modelPill = pillButton("Модель…")
+        modelPill.setOnClickListener { showModelPicker() }
+        bottomRow.addView(modelPill, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(8) })
+
+        effortPill = pillButton(EFFORT_LABELS[0])
+        effortPill.setOnClickListener { showEffortPicker() }
+        bottomRow.addView(effortPill, LinearLayout.LayoutParams(-2, -2))
+
+        sendBtn = button("↑", Color.parseColor("#5F73E6"))
+        sendBtn.background = ovalGradient(Color.parseColor("#5F73E6"), Color.parseColor("#7C8CFF"))
+        sendBtn.textSize = 20f
+        sendBtn.setTypeface(sendBtn.typeface, android.graphics.Typeface.BOLD)
+        sendBtn.setPadding(dp(4), dp(4), dp(4), dp(4))
         sendBtn.setOnClickListener { sendCurrentMessage() }
-        inputRow.addView(inputEt)
-        inputRow.addView(sendBtn)
-        val inputParams = LinearLayout.LayoutParams(-1, -2)
-        inputParams.topMargin = dp(8)
-        composer.addView(inputRow, inputParams)
+        bottomRow.addView(sendBtn, LinearLayout.LayoutParams(dp(44), dp(44)).apply { leftMargin = dp(8) })
+
+        val bottomParams = LinearLayout.LayoutParams(-1, -2)
+        bottomParams.topMargin = dp(6)
+        composer.addView(bottomRow, bottomParams)
         col.addView(composer)
         return col
     }
 
+    /** Сообщение как на десктопе: аватар 30dp + текст. Модель — без пузыря, пользователь — в тёмном пузыре справа. */
     private fun bubble(text: String, isUser: Boolean): TextView {
         val t = TextView(this)
         t.text = text
         t.textSize = 15f
-        t.setTextColor(C_TEXT)
-        t.setLineSpacing(0f, 1.25f)
-        t.setPadding(dp(13), dp(10), dp(13), dp(10))
-        t.background = roundBg(if (isUser) C_USER_BUBBLE else C_PANEL, if (isUser) null else C_BORDER, 16)
-        val lp = LinearLayout.LayoutParams(-2, -2)
-        lp.gravity = if (isUser) Gravity.END else Gravity.START
-        lp.bottomMargin = dp(10)
-        lp.marginStart = dp(28)
-        lp.marginEnd = dp(28)
-        messagesBox.addView(t, lp)
+        t.setLineSpacing(0f, 1.35f)
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = Gravity.TOP
+        row.setPadding(0, 0, 0, dp(4))
+        val rowParams = LinearLayout.LayoutParams(-1, -2)
+        rowParams.bottomMargin = dp(14)
+        messagesBox.addView(row, rowParams)
+        if (isUser) {
+            row.gravity = Gravity.END
+            t.setTextColor(Color.parseColor("#E7EAF1"))
+            t.setPadding(dp(16), dp(12), dp(16), dp(12))
+            t.background = userBubbleBg()
+            row.addView(t, LinearLayout.LayoutParams(-2, -2))
+            row.addView(avatarView("Вы", true))
+        } else {
+            t.setTextColor(Color.parseColor("#DFE3EB"))
+            t.setPadding(0, dp(4), 0, 0)
+            row.addView(avatarView("N", false))
+            val content = LinearLayout(this)
+            content.orientation = LinearLayout.VERTICAL
+            content.addView(t, LinearLayout.LayoutParams(-1, -2))
+            row.addView(content, LinearLayout.LayoutParams(0, -2, 1f))
+        }
         scrollMessagesDown()
         return t
+    }
+
+    private fun assistantContainer(): LinearLayout {
+        val c = LinearLayout(this)
+        c.orientation = LinearLayout.VERTICAL
+        return c
+    }
+
+    private fun assistantParams(): LinearLayout.LayoutParams {
+        val lp = LinearLayout.LayoutParams(-1, -2)
+        lp.bottomMargin = dp(14)
+        return lp
+    }
+
+    /** Текст с ```-блоками: текст — абзацами, код — карточкой со строками, зеленеющими по одной. */
+    private fun renderRichInto(container: LinearLayout, text: String) {
+        var delayIndex = 0
+        val segments = text.split("```")
+        segments.forEachIndexed { idx, seg ->
+            if (idx % 2 == 1) {
+                var codeLines = seg.removePrefix("\n").lines()
+                if (codeLines.isNotEmpty() && codeLines[0].trim().matches(Regex("[A-Za-z0-9_+#-]+"))) {
+                    codeLines = codeLines.drop(1)
+                }
+                while (codeLines.isNotEmpty() && codeLines.last().isBlank()) codeLines = codeLines.dropLast(1)
+                val card = LinearLayout(this)
+                card.orientation = LinearLayout.VERTICAL
+                card.background = roundBg(Color.parseColor("#121620"), Color.parseColor("#2A3142"), 10)
+                card.setPadding(dp(12), dp(12), dp(12), dp(12))
+                val cardParams = LinearLayout.LayoutParams(-1, -2).apply {
+                    topMargin = dp(6); bottomMargin = dp(6)
+                }
+                container.addView(card, cardParams)
+                codeLines.forEach { line ->
+                    val tv = TextView(this)
+                    tv.text = line.ifEmpty { " " }
+                    tv.typeface = android.graphics.Typeface.MONOSPACE
+                    tv.textSize = 13f
+                    tv.setTextColor(Color.parseColor("#CBD5E1"))
+                    tv.setPadding(dp(8), dp(3), dp(8), dp(3))
+                    tv.background = roundBg(Color.TRANSPARENT, null, 8)
+                    card.addView(tv)
+                    val warn = Regex("TODO|FIXME|XXX", RegexOption.IGNORE_CASE).containsMatchIn(line)
+                    val myIndex = delayIndex++
+                    mainHandler.postDelayed({
+                        tv.background = roundBg(
+                            if (warn) Color.parseColor("#3A2A08") else Color.parseColor("#0E2E1F"),
+                            if (warn) C_WARN else C_GREEN, 8)
+                        tv.setTextColor(if (warn) Color.parseColor("#FCD34D") else Color.parseColor("#86EFAC"))
+                        tv.text = line + if (warn) "  !" else "  ✓"
+                    }, myIndex * 90L)
+                }
+            } else {
+                val t = seg.trim()
+                if (t.isNotEmpty()) {
+                    val tv = label(t, 15f)
+                    tv.setTextColor(Color.parseColor("#DFE3EB"))
+                    tv.setLineSpacing(0f, 1.35f)
+                    tv.setPadding(0, 0, 0, dp(4))
+                    container.addView(tv)
+                }
+            }
+        }
+    }
+
+    private fun addRichAssistant(text: String) {
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = Gravity.TOP
+        row.setPadding(0, 0, 0, dp(4))
+        messagesBox.addView(row, assistantParams())
+        row.addView(avatarView("N", false))
+        val content = assistantContainer()
+        row.addView(content, LinearLayout.LayoutParams(0, -2, 1f))
+        renderRichInto(content, text)
+        scrollMessagesDown()
+    }
+
+    private fun replaceBubbleWithRich(old: TextView, text: String) {
+        val parent = old.parent as? ViewGroup ?: return
+        val idx = parent.indexOfChild(old)
+        parent.removeView(old)
+        val container = assistantContainer()
+        parent.addView(container, idx)
+        container.layoutParams = LinearLayout.LayoutParams(-1, -2)
+        renderRichInto(container, text)
+        scrollMessagesDown()
     }
 
     private fun scrollMessagesDown() {
@@ -593,7 +1115,10 @@ class MainActivity : Activity() {
                     }
                     for (i in 0 until msgs.length()) {
                         val m = msgs.optJSONObject(i) ?: continue
-                        bubble(m.optString("content"), m.optString("role") == "user")
+                        val role = m.optString("role")
+                        val content = m.optString("content")
+                        if (role == "assistant" && content.contains("```")) addRichAssistant(content)
+                        else bubble(content, role == "user")
                     }
                     scrollMessagesDown()
                 }
@@ -601,6 +1126,32 @@ class MainActivity : Activity() {
                 runOnUiThread { messagesBox.addView(label("Не удалось открыть чат: ${e.message}", 15f, C_RED)) }
             }
         }.start()
+    }
+
+    private fun showModelPicker() {
+        val labels = modelKeys.map { it.substringAfter("::") }
+        if (labels.isEmpty()) {
+            Toast.makeText(this, "Модели ещё загружаются…", Toast.LENGTH_SHORT).show()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Модель")
+            .setItems(labels.toTypedArray()) { _, which ->
+                modelSpinner.setSelection(which)
+                modelPill.text = if (labels.isNotEmpty() && which in labels.indices) labels[which] else "Модель"
+            }
+            .show()
+    }
+
+    private fun showEffortPicker() {
+        AlertDialog.Builder(this)
+            .setTitle("Усилие reasoning")
+            .setSingleChoiceItems(EFFORT_LABELS, effortSpinner.selectedItemPosition) { dialog, which ->
+                effortSpinner.setSelection(which)
+                effortPill.text = EFFORT_LABELS[which]
+                dialog.dismiss()
+            }
+            .show()
     }
 
     private fun loadModels() {
@@ -668,10 +1219,14 @@ class MainActivity : Activity() {
                         runOnUiThread { assistantBubble.text = acc }
                     })
                 if (acc.isEmpty()) runOnUiThread { assistantBubble.text = "(пустой ответ)" }
+                else runOnUiThread { replaceBubbleWithRich(assistantBubble, acc) }
             } catch (e: Exception) {
-                runOnUiThread { assistantBubble.text = if (acc.isEmpty()) "Нет связи с компьютером во время ответа." else acc }
+                runOnUiThread {
+                    if (acc.isEmpty()) assistantBubble.text = "Нет связи с компьютером во время ответа."
+                    else replaceBubbleWithRich(assistantBubble, acc)
+                }
             } finally {
-                runOnUiThread { sending = false; sendBtn.isEnabled = true; sendBtn.text = "Отправить" }
+                runOnUiThread { sending = false; sendBtn.isEnabled = true; sendBtn.text = "↑" }
             }
         }.start()
     }
