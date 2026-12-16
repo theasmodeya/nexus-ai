@@ -11,8 +11,8 @@ android {
         applicationId = "com.nexusai.phone"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.3.7"
+        versionCode = 7
+        versionName = "0.3.8"
     }
 
     buildTypes {

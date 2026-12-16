@@ -1160,21 +1160,26 @@ class MainActivity : Activity() {
             try {
                 val data = Api.models(prefs)
                 val providers = data.optJSONArray("providers") ?: return@Thread
-                val labels = mutableListOf<String>()
-                val keys = mutableListOf<String>()
-                var selected = -1
+                val pairs = mutableListOf<Pair<String, String>>() // label, key "provider::model"
+                val activeKey = mutableListOf<String>()
                 val activeProvider = data.optString("activeProvider")
                 val activeModel = data.optString("activeModel")
                 for (pi in 0 until providers.length()) {
                     val p = providers.optJSONObject(pi) ?: continue
                     val models = p.optJSONArray("models") ?: continue
+                    val pid = p.optString("id")
                     for (mi in 0 until models.length()) {
                         val m = models.optString(mi)
-                        labels.add(m)
-                        keys.add("${p.optString("id")}::${m}")
-                        if (p.optString("id") == activeProvider && m == activeModel) selected = labels.size - 1
+                        if (pid == activeProvider && m == activeModel) activeKey.add("${pid}::${m}")
+                        pairs.add(m to "${pid}::${m}")
                     }
                 }
+                // Сортировка по данным: мощные модели (pro/opus/max, reasoning) сначала,
+                // среди равных — дешёвые/малые (mini/lite/small/nano/-free и т.п.).
+                val sorted = pairs.sortedWith(compareByDescending<Pair<String, String>> { modelSmartness(it.first) })
+                val labels = sorted.map { it.first }
+                val keys = sorted.map { it.second }
+                val selected = if (activeKey.isNotEmpty()) keys.indexOf(activeKey[0]) else -1
                 val effort = data.optString("effort")
                 runOnUiThread {
                     modelKeys.clear()
@@ -1183,12 +1188,24 @@ class MainActivity : Activity() {
                         setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
                     }
                     if (selected >= 0) modelSpinner.setSelection(selected)
+                    modelPill.text = if (selected >= 0) labels[selected] else "Модель…"
                     val ei = EFFORT_IDS.indexOf(effort)
                     if (ei >= 0) effortSpinner.setSelection(ei)
                     modelsLoaded = true
                 }
             } catch (e: Exception) { /* спиннеры просто останутся пустыми */ }
         }.start()
+    }
+
+    /** Оценка «мощности» модели по её имени: pro/opus/ultra/max, reasoning-модели (o-серия, gpt-5, deepseek-r1, qwq) — сильные; mini/lite/small/nano, -free и т.п. — слабые/дешёвые. */
+    private fun modelSmartness(m: String): Int {
+        val low = m.lowercase()
+        var s = 0
+        if (Regex("pro|opus|ultra|max").containsMatchIn(low)) s += 10
+        if (Regex("(^|[/-])o[1-9]").containsMatchIn(low) || low.contains("gpt-5") || low.contains("deepseek-r1") || low.contains("qwq")) s += 8
+        if (low.contains("reasoning")) s += 6
+        if (Regex("(^|[-/])(mini|nano|lite|small|8b|instant)$").containsMatchIn(low) || low.contains("-free")) s -= 6
+        return s
     }
 
     private fun sendCurrentMessage() {
