@@ -1481,3 +1481,8 @@ option:checked { background-color: #4f46e5; color: #ffffff; }
 .phone-device-row:last-of-type { border-bottom: none; }
 .phone-device-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .effort-select { min-width: 118px; }
+
+/* Верхняя строка чата без заливки: фон единый с окном, селекты прозрачные (список опций остаётся читаемым). */
+.chat-topbar { background: transparent; }
+.chat-topbar .model-select { background: transparent; }
+.chat-topbar .model-select:focus { background: transparent; }
