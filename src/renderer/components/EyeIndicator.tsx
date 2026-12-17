@@ -367,9 +367,9 @@ export default function EyeIndicator(props: { phase: EyePhase; progress?: number
           } else {
             // Кожа вокруг глаза с затуханием в прозрачность.
             const distOut = -dIn;
-            alpha = sstep(0.22, 0.04, distOut);
-            // Горизонтальное затухание за углами глаза — без резкой кромки кожи по краям холста.
-            alpha *= sstep(1.45, 1.05, Math.abs(s));
+            // Кожа — только тонкая кромка у век: дальше прозрачность = общий фон чата, без пятна/колонны по краям.
+            alpha = sstep(0.1, 0.015, distOut);
+            alpha *= sstep(1.18, 0.98, Math.abs(s)) * 0.85;
             if (alpha <= 0.02) continue;
             const above = du < 0;
             const dd = above ? -du : -dl;

@@ -1302,7 +1302,7 @@ body {
    Аврора-градиенты, цветное стекло, гирлянда и снег. Тема поверх всего. */
 :root {
   color-scheme: dark;
-  --bg: #04061a;
+  --bg: #050816;
   --bg-soft: rgba(13, 18, 46, 0.62);
   --bg-panel: rgba(255, 255, 255, 0.075);
   --bg-panel-2: rgba(255, 255, 255, 0.13);
@@ -1318,7 +1318,7 @@ body {
 }
 [data-theme="light"] {
   color-scheme: light;
-  --bg: #dbeafe;
+  --bg: #e8eefc;
   --bg-soft: rgba(255, 255, 255, 0.66);
   --bg-panel: rgba(255, 255, 255, 0.58);
   --bg-panel-2: rgba(255, 255, 255, 0.78);
