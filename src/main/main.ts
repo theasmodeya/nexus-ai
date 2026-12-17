@@ -755,7 +755,15 @@ const UPDATE_FEED_NOT_CONFIGURED = 'Источник обновлений не �
 
 function friendlyUpdateError(raw: string): string {
   if (/app-update\.yml|ENOENT.*app-update/i.test(raw)) return UPDATE_FEED_NOT_CONFIGURED;
-  return raw;
+  if (/latest\.yml|HttpError:\s*404|status code:\s*404/i.test(raw)) {
+    return 'В последнем релизе на GitHub нет файла обновления (latest.yml): последний релиз — не десктопный. Десктопное обновление временно недоступно.';
+  }
+  if (/ENOTFOUND|ECONNRESET|ETIMEDOUT|network|fetch failed|socket/i.test(raw)) {
+    return 'Нет соединения с GitHub для проверки обновлений. Проверь интернет и нажми ↻ ещё раз.';
+  }
+  // Стек-трейсы и километровые сообщения в UI не показываем — только первая строка, коротко.
+  const firstLine = String(raw || '').split(/\r?\n/)[0].trim();
+  return firstLine.length > 220 ? firstLine.slice(0, 220) + '…' : firstLine || 'Неизвестная ошибка обновления.';
 }
 
 function initAutoUpdater() {
