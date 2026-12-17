@@ -351,7 +351,25 @@ export default function PluginsPage(props: {
                   {catalogLoading ? '⏳ Загружаем…' : '↻ Загрузить индекс'}
                 </button>
                 {remoteCatalog.length > 0 && (
-                  <span className="small-muted" style={{ marginTop: 0 }}>Внешних записей: {remoteCatalog.length}</span>
+                  <>
+                    <span className="small-muted" style={{ marginTop: 0 }}>Внешних записей: {remoteCatalog.length}</span>
+                    <button
+                      className="btn ghost"
+                      style={{ padding: '6px 12px', fontSize: 12, color: '#f2a0a0' }}
+                      title="Убрать внешний индекс: каталог снова покажет только встроенные записи"
+                      onClick={() => {
+                        setRemoteCatalog([]);
+                        setIndexUrl('');
+                        try {
+                          localStorage.removeItem(CATALOG_INDEX_URL_KEY);
+                          localStorage.removeItem(CATALOG_REMOTE_KEY);
+                        } catch {}
+                        setMessage({ ok: true, text: 'Внешний индекс каталога сброшен — снова видны только встроенные записи.' });
+                      }}
+                    >
+                      ✕ Сбросить индекс
+                    </button>
+                  </>
                 )}
               </div>
               {message && tab === 'catalog' && (

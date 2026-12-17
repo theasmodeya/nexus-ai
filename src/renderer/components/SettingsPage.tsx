@@ -20,6 +20,15 @@ export default function SettingsPage(props: {
   const [newModels, setNewModels] = useState<Record<string, string>>({});
   const [modelFilters, setModelFilters] = useState<Record<string, string>>({});
   const [includeKeys, setIncludeKeys] = useState(false);
+  // Локальный текст числовых полей: поле можно стереть и ввести заново, кламп — только при потере фокуса.
+  const [numDrafts, setNumDrafts] = useState<Record<string, string>>({});
+  const numVal = (key: string, fallback: number) => numDrafts[key] ?? String(fallback);
+  const numSetDraft = (key: string, text: string) => setNumDrafts((prev) => ({ ...prev, [key]: text }));
+  const numCommit = (key: string, text: string, min: number, max: number, apply: (v: number) => void) => {
+    const v = Number(text.replace(',', '.'));
+    if (Number.isFinite(v)) apply(Math.min(max, Math.max(min, v)));
+    setNumDrafts((prev) => { const next = { ...prev }; delete next[key]; return next; });
+  };
   const stats = useMemo(() => {
     let tokens = 0;
     let cost = 0;
@@ -222,23 +231,23 @@ export default function SettingsPage(props: {
             </label>
             <label style={{ display: 'inline-flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
               Шрифт интерфейса:
-              <input type="number" min={12} max={18} step={1} className="input" style={{ width: 76 }} value={settings.uiFontSize ?? 14} onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v)) onAppearanceChange?.({ uiFontSize: Math.min(18, Math.max(12, v)) }); }} />
+              <input type="number" min={12} max={18} step={1} className="input" style={{ width: 76 }} value={numVal('uiFontSize', settings.uiFontSize ?? 14)} onChange={(e) => numSetDraft('uiFontSize', e.target.value)} onBlur={(e) => numCommit('uiFontSize', e.target.value, 12, 18, (v) => onAppearanceChange?.({ uiFontSize: v }))} />
             </label>
             <label style={{ display: 'inline-flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
               Шрифт редактора:
-              <input type="number" min={11} max={20} step={1} className="input" style={{ width: 76 }} value={settings.editorFontSize ?? 13} onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v)) onAppearanceChange?.({ editorFontSize: Math.min(20, Math.max(11, v)) }); }} />
+              <input type="number" min={11} max={20} step={1} className="input" style={{ width: 76 }} value={numVal('editorFontSize', settings.editorFontSize ?? 13)} onChange={(e) => numSetDraft('editorFontSize', e.target.value)} onBlur={(e) => numCommit('editorFontSize', e.target.value, 11, 20, (v) => onAppearanceChange?.({ editorFontSize: v }))} />
             </label>
           </div>
           <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'center' }}>
             <span style={{ fontWeight: 650 }}>👁 Глаз читает сообщение:</span>
             <label style={{ display: 'inline-flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
               короткое
-              <input type="number" min={0.3} max={10} step={0.1} className="input" style={{ width: 84 }} value={settings.eyeReadingShortSec ?? 1.0} onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v)) onAppearanceChange?.({ eyeReadingShortSec: Math.min(10, Math.max(0.3, v)) }); }} />
+              <input type="number" min={0.3} max={10} step={0.1} className="input" style={{ width: 84 }} value={numVal('eyeShort', settings.eyeReadingShortSec ?? 1.0)} onChange={(e) => numSetDraft('eyeShort', e.target.value)} onBlur={(e) => numCommit('eyeShort', e.target.value, 0.3, 10, (v) => onAppearanceChange?.({ eyeReadingShortSec: v }))} />
               с
             </label>
             <label style={{ display: 'inline-flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
               длинное
-              <input type="number" min={0.3} max={10} step={0.1} className="input" style={{ width: 84 }} value={settings.eyeReadingLongSec ?? 3.5} onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v)) onAppearanceChange?.({ eyeReadingLongSec: Math.min(10, Math.max(0.3, v)) }); }} />
+              <input type="number" min={0.3} max={10} step={0.1} className="input" style={{ width: 84 }} value={numVal('eyeLong', settings.eyeReadingLongSec ?? 3.5)} onChange={(e) => numSetDraft('eyeLong', e.target.value)} onBlur={(e) => numCommit('eyeLong', e.target.value, 0.3, 10, (v) => onAppearanceChange?.({ eyeReadingLongSec: v }))} />
               с
             </label>
             <label style={{ display: 'inline-flex', gap: 8, alignItems: 'center', fontSize: 13 }}>

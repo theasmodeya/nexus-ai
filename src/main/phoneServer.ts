@@ -157,14 +157,22 @@ function sendJson(res: http.ServerResponse, status: number, obj: unknown) {
 
 function readBody(req: http.IncomingMessage): Promise<any> {
   return new Promise((resolve) => {
-    let data = '';
+    const chunks: Buffer[] = [];
+    let size = 0;
     let tooBig = false;
-    req.on('data', (chunk) => {
-      data += chunk.toString('utf-8');
-      if (data.length > 2_000_000) tooBig = true;
+    req.on('data', (chunk: Buffer) => {
+      if (tooBig) return; // после превышения лимита тело дальше не копим
+      size += chunk.length;
+      if (size > 2_000_000) {
+        tooBig = true;
+        chunks.length = 0;
+        return;
+      }
+      chunks.push(chunk);
     });
     req.on('end', () => {
       if (tooBig) return resolve(null);
+      const data = Buffer.concat(chunks).toString('utf-8');
       try { resolve(data ? JSON.parse(data) : {}); } catch { resolve(null); }
     });
     req.on('error', () => resolve(null));
