@@ -977,7 +977,7 @@ button { cursor: pointer; }
   margin-left: auto;
   margin-right: auto;
   background: transparent;
-  transition: margin-top 0.45s ease;
+  transition: margin-top 0.7s cubic-bezier(0.4, 0, 0.2, 1);
 }
 /* Позиция глаза зависит от того, есть ли уже сообщения в чате (холст 936x468, центр — середина):
    пустой чат — как в v0.2.2 и на 10px выше (центр на 75px), с сообщениями — как в v0.2.1 (центр на 105px). */
@@ -1474,6 +1474,10 @@ body {
 ::-webkit-scrollbar-thumb { background: linear-gradient(180deg, rgba(34,211,238,0.75), rgba(167,139,250,0.75), rgba(232,121,249,0.7)); border: 3px solid transparent; background-clip: padding-box; }
 ::selection { background: rgba(232, 121, 249, 0.45); }
 .statusbar { font-variant-numeric: tabular-nums; }
+
+/* Плавный старт интерфейса */
+@keyframes nx-fade-in { from { opacity: 0; } to { opacity: 1; } }
+.app { animation: nx-fade-in 0.45s ease both; }
 
 /* Нативные выпадающие списки: пункты читаемы в обеих темах (color-scheme выше + явные option) */
  option { background-color: #141824; color: #f2f4f7; }
