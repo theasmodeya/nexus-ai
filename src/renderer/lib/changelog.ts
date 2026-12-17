@@ -5,8 +5,8 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: Record<string, ChangelogEntry> = {
-  '0.3.7': {
-    version: '0.3.7',
+  '0.3.9': {
+    version: '0.3.9',
     title: 'Плавные переходы глаза',
     items: [
       'Глаз в чате теперь переключается между фазами без рывков: открытие отзывчивое, закрытие и моргания мягкие, цель плавно перетекает при смене фазы.',
