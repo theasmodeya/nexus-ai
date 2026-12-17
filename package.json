@@ -1,6 +1,6 @@
 {
     "name": "nexus-ai",
-    "version": "0.3.4",
+    "version": "0.3.5",
     "private": true,
     "description": "Nexus AI - multi-agent AI desktop app",
     "main": "dist-electron/main/main.js",
