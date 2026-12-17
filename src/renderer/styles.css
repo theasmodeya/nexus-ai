@@ -1486,3 +1486,12 @@ option:checked { background-color: #4f46e5; color: #ffffff; }
 .chat-topbar { background: transparent; }
 .chat-topbar .model-select { background: transparent; }
 .chat-topbar .model-select:focus { background: transparent; }
+
+/* Вся верхняя полоса прозрачная: фон один с окном, глаз не перекрывается. */
+.topbar {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-bottom: none !important;
+  box-shadow: none !important;
+}
