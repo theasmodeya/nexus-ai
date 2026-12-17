@@ -1,4 +1,5 @@
 import http from 'http';
+import dgram from 'dgram';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
@@ -18,6 +19,8 @@ import {
 import { PHONE_WEB_HTML } from './phoneWeb';
 
 export const PHONE_PORT = 47831;
+/** UDP-порт авто-поиска компьютера телефоном (ответ — его локальный адрес). */
+export const PHONE_DISCOVERY_PORT = 47832;
 
 export interface PhoneServerDeps {
   userDataDir: string;
@@ -48,6 +51,7 @@ interface PhoneFileState {
 let deps: PhoneServerDeps | null = null;
 let fileState: PhoneFileState = { enabled: false, intervalHours: 0, code: '', codeExpiresAt: null, devices: [] };
 let server: http.Server | null = null;
+let discoverySocket: dgram.Socket | null = null;
 let rotationTimer: NodeJS.Timeout | null = null;
 let stateLoaded = false;
 const sseSubscribers = new Set<http.ServerResponse>();
@@ -415,6 +419,38 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
   sendJson(res, 404, { error: 'not_found' });
 }
 
+function lanIpv4(): string | null {
+  for (const ifaces of Object.values(os.networkInterfaces())) {
+    for (const net of ifaces || []) {
+      if (net.family === 'IPv4' && !net.internal) return net.address;
+    }
+  }
+  return null;
+}
+
+/** Слушает широковещательный запрос телефона и отвечает своим локальным адресом. */
+function startDiscoveryLocked() {
+  if (discoverySocket) return;
+  try {
+    const socket = dgram.createSocket({ type: 'udp4' });
+    socket.on('error', () => {
+      try { socket.close(); } catch {}
+      if (discoverySocket === socket) discoverySocket = null;
+    });
+    socket.on('message', (msg, rinfo) => {
+      if (!msg.toString().includes('NEXUS_PHONE_DISCOVERY')) return;
+      const ip = lanIpv4();
+      if (!ip) return;
+      const reply = Buffer.from(`NEXUS_PHONE_URL=http://${ip}:${PHONE_PORT}`);
+      socket.send(reply, rinfo.port, rinfo.address);
+    });
+    socket.bind(PHONE_DISCOVERY_PORT, '0.0.0.0');
+    discoverySocket = socket;
+  } catch {
+    discoverySocket = null;
+  }
+}
+
 function startServerLocked() {
   if (server || !deps) return;
   server = http.createServer((req, res) => {
@@ -424,9 +460,11 @@ function startServerLocked() {
   });
   server.on('error', () => { server = null; });
   try { server.listen(PHONE_PORT, '0.0.0.0'); } catch { server = null; }
+  startDiscoveryLocked();
 }
 
 function stopServerLocked() {
+  if (discoverySocket) { try { discoverySocket.close(); } catch {} discoverySocket = null; }
   if (rotationTimer) { clearInterval(rotationTimer); rotationTimer = null; }
   for (const res of sseSubscribers) { try { res.end(); } catch {} }
   sseSubscribers.clear();

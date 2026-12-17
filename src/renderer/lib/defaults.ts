@@ -120,6 +120,8 @@ export const DEFAULT_PROVIDERS: ProviderConfig[] = [
     baseUrl: 'http://localhost:11434',
     enabled: true,
     models: [
+      'nexus-coder:latest',
+      'nexus-chat:latest',
       'qwen2.5-coder:7b',
       'qwen2.5-coder:32b',
       'deepseek-coder-v2',
