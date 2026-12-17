@@ -207,7 +207,7 @@ export default function EyeIndicator(props: { phase: EyePhase; progress?: number
       let lookY = 0;
       const blinkFrame = (cycle: number, from: number, width: number) => {
         const b = frame % cycle;
-        return b > from ? 0.3 + 0.7 * Math.abs(Math.cos(((b - from) / width) * Math.PI)) : 1;
+        return b > from ? 0.45 + 0.55 * Math.abs(Math.cos(((b - from) / width) * Math.PI)) : 1;
       };
       if (phase === 'idle') {
         // Живой цикл примера: открылся → смотрит → закрылся → пауза.
@@ -216,18 +216,18 @@ export default function EyeIndicator(props: { phase: EyePhase; progress?: number
         else if (cyc < 7.3) openTarget = 1;
         else if (cyc < 8.6) openTarget = 1 - ease((cyc - 7.3) / 1.3);
         else openTarget = 0;
-        if (openTarget > 0.5) openTarget *= blinkFrame(170, 156, 14);
+        if (openTarget > 0.5) openTarget *= blinkFrame(170, 152, 18);
         lookX = 0.03 * Math.sin(t * 0.7) + 0.015 * Math.sin(t * 1.9 + 2);
         lookY = 0.018 * Math.sin(t * 0.9 + 1);
       } else if (phase === 'reading') {
         const p = Math.min(1, progress / 0.12);
         openTarget = p * p * (3 - 2 * p);
-        openTarget *= blinkFrame(170, 156, 14);
+        openTarget *= blinkFrame(170, 152, 18);
         const inLine = (progress * 4) % 1;
         lookX = -0.055 + 0.11 * inLine;
         lookY = -0.028 + 0.056 * progress;
       } else if (phase === 'writing') {
-        openTarget = blinkFrame(150, 138, 12);
+        openTarget = blinkFrame(150, 134, 16);
         lookX = 0.02 * Math.sin(t * 1.3);
         lookY = -0.045;
       } else {
@@ -242,17 +242,17 @@ export default function EyeIndicator(props: { phase: EyePhase; progress?: number
         lastPhase = phase;
       }
       if (blendK < 1) {
-        blendK = Math.min(1, blendK + 1 / 6);
+        blendK = Math.min(1, blendK + 1 / 10);
         openTarget = mix(blendFrom, rawTarget, ease(blendK));
       }
       prevRawTarget = rawTarget;
 
       // Асимметричное сглаживание: открытие отзывчивое, закрытие мягкое.
-      const openRate = openTarget > smoothOpen ? 0.12 : 0.045;
+      const openRate = openTarget > smoothOpen ? 0.1 : 0.03;
       smoothOpen += (openTarget - smoothOpen) * openRate;
       if (Math.abs(openTarget - smoothOpen) < 0.002) smoothOpen = openTarget;
-      smoothLookX += (lookX - smoothLookX) * 0.05;
-      smoothLookY += (lookY - smoothLookY) * 0.05;
+      smoothLookX += (lookX - smoothLookX) * 0.04;
+      smoothLookY += (lookY - smoothLookY) * 0.04;
       const ou = smoothOpen;
       const gx = smoothLookX;
       const gy = smoothLookY;
@@ -368,6 +368,8 @@ export default function EyeIndicator(props: { phase: EyePhase; progress?: number
             // Кожа вокруг глаза с затуханием в прозрачность.
             const distOut = -dIn;
             alpha = sstep(0.22, 0.04, distOut);
+            // Горизонтальное затухание за углами глаза — без резкой кромки кожи по краям холста.
+            alpha *= sstep(1.45, 1.05, Math.abs(s));
             if (alpha <= 0.02) continue;
             const above = du < 0;
             const dd = above ? -du : -dl;
