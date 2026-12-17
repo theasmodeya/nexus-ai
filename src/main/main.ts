@@ -831,6 +831,15 @@ function createWindow() {
     },
   });
 
+  // Запуск сразу на весь экран: окно развёрнуто при старте; F11 — настоящий fullscreen без рамок.
+  win.maximize();
+  win.webContents.on('before-input-event', (event, input) => {
+    if (input.type === 'keyDown' && input.key === 'F11') {
+      event.preventDefault();
+      win.setFullScreen(!win.isFullScreen());
+    }
+  });
+
   if (isDev) {
     win.loadURL('http://localhost:5173');
   } else {
