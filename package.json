@@ -55,7 +55,7 @@
         "appId": "com.nexus.ai",
         "productName": "Nexus AI",
         "files": [
-            "dist/**",
+            "dist/renderer/**",
             "dist-electron/**",
             "package.json",
             "plugins-examples/**"
