@@ -1348,7 +1348,10 @@ body {
 }
 .app > .ny-garland, .app > .ny-snow { position: fixed; }
 
-/* Гирлянда и снег */
+/* Фикс кликабельности кнопок: гарантируем pointer-events для интерактивных элементов */
+button, input, select, textarea, a {
+  pointer-events: auto;
+}
 .ny-garland {
   top: 0; left: 0; right: 0; height: 24px;
   display: flex; justify-content: space-between; align-items: flex-start;
@@ -1483,9 +1486,12 @@ option:checked { background-color: #4f46e5; color: #ffffff; }
 .effort-select { min-width: 118px; }
 
 /* Верхняя строка чата без заливки: фон единый с окном, селекты прозрачные (список опций остаётся читаемым). */
-.chat-topbar { background: transparent; }
-.chat-topbar .model-select { background: transparent; }
-.chat-topbar .model-select:focus { background: transparent; }
+.chat-topbar { background: transparent !important; border-bottom: none !important; box-shadow: none !important; }
+.chat-topbar .model-select { background: transparent !important; }
+.chat-topbar .model-select:focus { background: transparent !important; }
+.chat-topbar .chip { background: transparent !important; }
+.chat-topbar .btn { background: transparent !important; }
+.status-pill { background: transparent !important; }
 
 /* Вся верхняя полоса прозрачная: фон один с окном, глаз не перекрывается. */
 .topbar {

@@ -725,7 +725,17 @@ export default function AgentView(props: {
                 ■ Остановить
               </button>
             ) : (
-              <button className="btn primary" onClick={onRun} disabled={busy || !agentInput.trim()}>
+              <button
+                className="btn primary"
+                onClick={() => {
+                  if (!agentInput.trim()) {
+                    setAgentInput('Составь план: ');
+                    return;
+                  }
+                  onRun();
+                }}
+                disabled={busy}
+              >
                 {busy ? (isPlan ? 'План строится...' : 'Конвейер работает...') : (isPlan ? 'Составить план' : 'Запустить конвейер')}
               </button>
             )}
