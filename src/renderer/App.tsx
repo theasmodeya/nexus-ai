@@ -1021,6 +1021,7 @@ export default function App() {
 
     const placeholderRun: PipelineRun = {
       id: uid('run'),
+      sessionId: activeSessionId || activeSession?.id || undefined,
       task,
       language: detected.language,
       fileName: kind === 'plan' ? 'plan.md' : detected.fileName,
@@ -1085,7 +1086,7 @@ export default function App() {
           if (e.type === 'done') {
             // Сохраняем id placeholder-а, чтобы PipelineCard/StageCard не перемонтировались
             // и раскрытые карточки этапов не схлопывались в конце работы.
-            setPipelineRuns((prev) => prev.map((r) => (r.id === placeholderRun.id ? { ...e.run, id: placeholderRun.id } : r)));
+            setPipelineRuns((prev) => prev.map((r) => (r.id === placeholderRun.id ? { ...e.run, id: placeholderRun.id, sessionId: placeholderRun.sessionId } : r)));
             if (e.run.status === 'cancelled') {
               setTerminalLines((prev) => [...prev, '[cancelled] Конвейер остановлен пользователем. Финальный файл не записан.']);
               const cancelMsg: Message = { id: uid('m'), role: 'assistant', content: '🛑 Конвейер остановлен. Финальный файл не записан.', createdAt: Date.now(), meta: { pipelineRunId: e.run.id } };
@@ -1157,7 +1158,7 @@ export default function App() {
       });
 
       // ensure placeholder replaced (in case done event missed)
-      setPipelineRuns((prev) => prev.map((r) => (r.id === placeholderRun.id ? { ...run, id: placeholderRun.id } : r)));
+      setPipelineRuns((prev) => prev.map((r) => (r.id === placeholderRun.id ? { ...run, id: placeholderRun.id, sessionId: placeholderRun.sessionId } : r)));
 
       // Автопочинка по ошибке компиляции: до 3 попыток Исправлятора с текстом ошибки компилятора.
       if (deferredAutofix && run.status === 'done' && window.nexus?.fs) {
@@ -1236,7 +1237,7 @@ export default function App() {
             const joined = parsedFix ? rawFix.trim() : filesNow[0].content;
             finalRun = { ...finalRun, finalCode: joined };
             autofixUsed = attempt;
-            setPipelineRuns((prev) => prev.map((r) => (r.id === placeholderRun.id ? { ...finalRun, id: placeholderRun.id } : r)));
+            setPipelineRuns((prev) => prev.map((r) => (r.id === placeholderRun.id ? { ...finalRun, id: placeholderRun.id, sessionId: placeholderRun.sessionId } : r)));
             setOpenFiles((prev) => {
               const next = [...prev];
               for (const nf of filesNow) {
@@ -2073,27 +2074,6 @@ export default function App() {
           </div>
         </div>
         <div className="topbar-right">
-          <div className="model-select-wrap">
-            <span>Модель</span>
-            <select
-              className="model-select"
-              value={`${settings.activeChatModel.provider}::${settings.activeChatModel.model}`}
-              onChange={(e) => {
-                const [provider, model] = e.target.value.split('::');
-                setActiveModel(provider as ProviderId, model);
-              }}
-            >
-              {settings.providers.map((p) => (
-                <optgroup key={p.id} label={p.name}>
-                  {p.models.map((m) => (
-                    <option key={p.id + m} value={`${p.id}::${m}`}>
-                      {p.name} — {m}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-          </div>
           <button className={`icon-btn ${zenMode ? 'active' : ''}`} title="Zen-режим: скрыть панели" onClick={() => setZenMode((v) => !v)} style={{ fontSize: 11, fontWeight: 800 }}>ZEN</button>
           <button className={`icon-btn ${page === 'settings' ? 'active' : ''}`} title="Настройки" onClick={() => setPage(page === 'settings' ? 'main' : 'settings')}>⚙</button>
         </div>
@@ -2330,7 +2310,7 @@ export default function App() {
               onRun={handleRunPipeline}
               onStopPipeline={stopPipeline}
               busy={agentBusy}
-              runs={pipelineRuns}
+              runs={pipelineRuns.filter((r) => r.sessionId && r.sessionId === (activeSession?.id || activeSessionId))}
               openFiles={openFiles}
               activeFile={activeFile}
               selectedFileName={selectedFileName}

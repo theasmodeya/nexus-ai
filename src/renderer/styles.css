@@ -1908,3 +1908,21 @@ body, .app-shell, .content, .sidebar, .statusbar, .chat-messages, .composer, .ag
 @media (prefers-reduced-motion: reduce) {
   .composer.composer-generating, .chat-empty .hello, .skeleton-card, .skeleton-line { animation: none !important; }
 }
+
+/* ================= v0.5.8: picker слева от композера, голосовая ошибка ================= */
+/* Плашка модели — в пустой зоне слева от композера, по центру его высоты */
+.composer-wrap { position: relative; }
+.composer-wrap > .model-picker-wrap {
+  position: absolute; left: 24px; top: 50%; transform: translateY(-50%);
+  width: auto; max-width: none; margin: 0; z-index: 70;
+}
+.composer-wrap > .model-picker-wrap .model-picker-pop {
+  bottom: auto; top: calc(100% + 8px); left: 0;
+}
+.voice-error-text { color: #e8c86a; animation: nx-fade-up 0.2s ease both; }
+@media (max-width: 1250px) {
+  /* Узкое окно: слева от композера места нет — плашка обычной строкой над ним слева */
+  .composer-wrap > .model-picker-wrap {
+    position: static; transform: none; align-self: flex-start; margin: 0 0 8px 4px;
+  }
+}

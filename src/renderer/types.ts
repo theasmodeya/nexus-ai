@@ -111,6 +111,8 @@ export type PipelineKind = 'build' | 'plan';
 
 export interface PipelineRun {
   id: string;
+  /** Сессия-владелец прогона: каждый чат показывает только свои прогоны, в новом чате список пуст. */
+  sessionId?: string;
   task: string;
   language: LanguageId;
   fileName: string;

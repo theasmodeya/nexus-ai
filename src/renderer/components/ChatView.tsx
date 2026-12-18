@@ -149,6 +149,12 @@ export default function ChatView(props: {
   const recognitionRef = useRef<any>(null);
   const [listening, setListening] = useState(false);
   const [voiceError, setVoiceError] = useState('');
+  // Голосовая ошибка не должна висеть вечно и налезать на подсказки: сама исчезает через 5 с
+  useEffect(() => {
+    if (!voiceError) return;
+    const t = setTimeout(() => setVoiceError(''), 5000);
+    return () => clearTimeout(t);
+  }, [voiceError]);
   const [composerFocused, setComposerFocused] = useState(false);
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
   const [findOpen, setFindOpen] = useState(false);
@@ -744,9 +750,12 @@ export default function ChatView(props: {
               )}
             </div>
           </div>
-          {voiceError && <div className="inline-note warn" style={{ padding: '0 4px' }}>🎤 {voiceError}</div>}
-          <div className={`composer-hint ${composerFocused ? 'focused' : ''}`}>
-            <span>Enter — отправить · Shift+Enter — новая строка · Ctrl+K — команды · Ctrl+F — поиск по чату{listening ? ' · 🎤 слушаю…' : ''}</span>
+          <div className={`composer-hint ${composerFocused || !!voiceError ? 'focused' : ''}`}>
+            {voiceError ? (
+              <span className="voice-error-text">🎤 {voiceError}</span>
+            ) : (
+              <span>Enter — отправить · Shift+Enter — новая строка · Ctrl+K — команды · Ctrl+F — поиск по чату{listening ? ' · 🎤 слушаю…' : ''}</span>
+            )}
             <span>{noKey ? 'Демо-режим (без ключа)' : providerName}</span>
           </div>
         </div>
