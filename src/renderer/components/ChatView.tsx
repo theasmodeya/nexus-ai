@@ -676,7 +676,6 @@ export default function ChatView(props: {
         <button className="scroll-down-btn" onClick={scrollBottomNow} title="Вниз к последнему сообщению">↓ Вниз</button>
       )}
       <div className="composer-wrap" style={{ flexDirection: 'column', alignItems: 'center' }}>
-        <div className="composer-stack">
         {props.onModelChange && (
           <div className="model-picker-wrap">
             <button type="button" className="chip model-picker-btn" onClick={() => setPickerOpen((v) => !v)} title="Быстрый выбор модели: последние, избранное и все модели">
@@ -711,6 +710,7 @@ export default function ChatView(props: {
             )}
           </div>
         )}
+        <div className="composer-stack">
         <div className={`composer ${isGenerating ? 'composer-generating' : ''} ${justDone ? 'composer-done' : ''}`}>
           <div className={`composer-attachments ${attachments?.length ? 'has-items' : ''}`} aria-hidden={!attachments?.length}>
             {(attachments || []).map((a) => (

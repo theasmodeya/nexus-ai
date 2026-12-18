@@ -5,6 +5,13 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: Record<string, ChangelogEntry> = {
+  '0.5.7': {
+    version: '0.5.7',
+    title: 'Плашка модели — у левого края окна над композером',
+    items: [
+      'Плашка выбора модели («Google Gemini — gemini-… ▾») перенесена в пустую зону у левого края окна прямо над композером, а не к левому краю колонки композера.',
+    ],
+  },
   '0.5.6': {
     version: '0.5.6',
     title: 'Градиент только на контуре композера, picker модели слева над ним',
