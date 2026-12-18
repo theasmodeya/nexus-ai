@@ -1765,3 +1765,28 @@ option:checked { background-color: #4f46e5; color: #ffffff; }
   .send-btn,
   .send-icon { transition: none !important; }
 }
+
+/* ================= Плавное растворение при прокрутке (v0.5.4) =================
+   Как на референсе: скроллящийся текст не обрезается жёсткой границей,
+   а плавно уходит в прозрачность у верхнего и нижнего краёв контейнера.
+   Маска стоит на самом скролл-контейнере, поэтому эффект виден именно
+   в момент ухода строк под край — без жёсткого среза букв. */
+.chat-messages,
+.agent-chat-messages,
+.conveyor-feed,
+.session-list {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 36px, #000 calc(100% - 36px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 36px, #000 calc(100% - 36px), transparent 100%);
+}
+/* Низ холста глаза растворяется до границы контейнера вместо жёсткого среза */
+.persistent-eye-top .eye-indicator-canvas {
+  -webkit-mask-image: linear-gradient(to bottom, #000 52%, transparent 92%);
+  mask-image: linear-gradient(to bottom, #000 52%, transparent 92%);
+}
+/* Композер «плавает»: над ним нет жёсткой линии-разделителя, сообщения
+   растворяются в фон перед полем ввода (как на референсе). */
+.composer-wrap {
+  background: transparent;
+  border-top: none;
+  box-shadow: none;
+}
