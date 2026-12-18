@@ -640,13 +640,15 @@ export default function App() {
   }
 
   async function handleSendChat(overrideText?: string, overrideHistory?: Message[], overrideAttachments?: Attachment[]) {
-    const text = (overrideText ?? input).trim();
+    // Защита: если сюда случайно прилетел параметр события клика (кнопка без обёртки) — не падаем, берём текст из поля.
+    const hasOverride = typeof overrideText === 'string';
+    const text = (hasOverride ? (overrideText as string) : input).trim();
     if (!text || isGenerating) return;
     let session = activeSession;
     if (!session || session.mode !== 'chat') {
       session = ensureSessionForMode('chat');
     }
-    if (compareOn && !overrideText) {
+    if (compareOn && !hasOverride) {
       setInput('');
       await handleCompareSend(text);
       return;

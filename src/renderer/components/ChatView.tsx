@@ -541,7 +541,7 @@ export default function ChatView(props: {
               {isGenerating ? (
                 <button type="button" className="send-btn stop" onClick={onStop} title="Остановить">■</button>
               ) : (
-                <button type="button" className="send-btn" onClick={onSend} disabled={!input.trim() && !(attachments?.length)} title="Отправить">➤</button>
+                <button type="button" className="send-btn" onClick={() => onSend()} disabled={!input.trim() && !(attachments?.length)} title="Отправить">➤</button>
               )}
             </div>
           </div>
