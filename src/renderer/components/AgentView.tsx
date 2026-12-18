@@ -684,17 +684,15 @@ export default function AgentView(props: {
         </div>
 
         <div className={`agent-composer ${busy ? 'composer-generating' : ''}`}>
-          {!!attachments?.length && (
-            <div className="composer-attachments">
-              {attachments.map((a) => (
-                <span key={a.id} className="composer-att">
-                  <img src={a.dataUrl} alt={a.name} />
-                  <span className="composer-att-name">{a.name}</span>
-                  <button title="Убрать" onClick={() => onAttachmentsChange?.((attachments || []).filter((x) => x.id !== a.id))}>✕</button>
-                </span>
-              ))}
-            </div>
-          )}
+          <div className={`composer-attachments ${attachments?.length ? 'has-items' : ''}`} aria-hidden={!attachments?.length}>
+            {(attachments || []).map((a) => (
+              <span key={a.id} className="composer-att">
+                <img src={a.dataUrl} alt={a.name} />
+                <span className="composer-att-name">{a.name}</span>
+                <button type="button" title="Убрать" onClick={() => onAttachmentsChange?.((attachments || []).filter((x) => x.id !== a.id))}>✕</button>
+              </span>
+            ))}
+          </div>
           {mentionCandidates.length > 0 && (
             <div className="mention-dropdown">
               {mentionCandidates.map((f) => (

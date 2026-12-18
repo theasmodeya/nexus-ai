@@ -1666,3 +1666,102 @@ option:checked { background-color: #4f46e5; color: #ffffff; }
   .composer-row > .send-btn,
   .composer-actions > .send-btn { width: 34px; height: 34px; min-width: 34px; }
 }
+
+/* ================= Плавные переходы композера (v0.5.3) =================
+   Как на скриншоте-референсе: превью вложения плавно «вырастает» внутри
+   композера (контейнер всегда в DOM, анимируются max-height/opacity),
+   картинка — карточкой с названием-чипом под ней, крестик — по наведению.
+   Кнопка отправки плавно меняет состояние enabled/disabled/hover/active. */
+.composer {
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+}
+.composer-attachments {
+  max-height: 0;
+  opacity: 0;
+  visibility: hidden;
+  overflow: hidden;
+  padding: 0 2px;
+  margin: 0;
+  transition: max-height 0.32s ease, opacity 0.26s ease, padding 0.32s ease, visibility 0.32s;
+}
+.composer-attachments.has-items {
+  max-height: 200px;
+  opacity: 1;
+  visibility: visible;
+  padding: 4px 2px 10px;
+}
+.composer-att {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  max-width: 200px;
+  font-size: 11px;
+}
+.composer-att img {
+  width: 88px;
+  height: 60px;
+  max-width: 88px;
+  object-fit: cover;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.composer-att:hover img {
+  transform: translateY(-1px) scale(1.03);
+  box-shadow: 0 8px 20px rgba(2, 6, 30, 0.35);
+}
+.composer-att-name {
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  padding: 2px 9px;
+  max-width: 180px;
+}
+.composer-att button {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: rgba(5, 8, 22, 0.62);
+  color: #fff;
+  font-size: 11px;
+  line-height: 1;
+  opacity: 0;
+  transition: opacity 0.18s ease, background 0.18s ease, transform 0.18s ease;
+}
+.composer-att:hover button,
+.composer-att:focus-within button { opacity: 1; }
+.composer-att button:hover { background: rgba(160, 45, 45, 0.85); transform: scale(1.08); }
+.send-btn {
+  transition: transform 0.18s ease, opacity 0.25s ease, filter 0.2s ease, box-shadow 0.25s ease, background-color 0.25s ease;
+}
+.send-btn:not(:disabled):hover { transform: translateY(-1px) scale(1.06); }
+.send-btn:not(:disabled):active { transform: scale(0.94); transition-duration: 0.08s; }
+.send-btn:disabled { transform: none; }
+.send-btn.ghost-btn:hover { transform: translateY(-1px) scale(1.06); }
+.send-icon {
+  display: inline-block;
+  line-height: 1;
+  transition: transform 0.22s ease, opacity 0.2s ease;
+}
+.send-btn:not(:disabled):hover .send-icon { transform: translateX(1px) scale(1.14); }
+.send-btn:active .send-icon { transform: scale(0.9); }
+.send-btn.stop .send-icon { animation: nx-pop-in 0.18s ease both; }
+.composer-row > textarea { transition: color 0.2s ease; }
+@media (prefers-reduced-motion: reduce) {
+  .composer-attachments,
+  .composer-att img,
+  .composer-att button,
+  .send-btn,
+  .send-icon { transition: none !important; }
+}

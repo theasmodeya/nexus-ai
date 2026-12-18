@@ -513,17 +513,15 @@ export default function ChatView(props: {
       )}
       <div className="composer-wrap">
         <div className={`composer ${isGenerating ? 'composer-generating' : ''}`}>
-          {!!attachments?.length && (
-            <div className="composer-attachments">
-              {attachments.map((a) => (
-                <span key={a.id} className="composer-att">
-                  <img src={a.dataUrl} alt={a.name} />
-                  <span className="composer-att-name">{a.name}</span>
-                  <button title="Убрать" onClick={() => onAttachmentsChange?.((attachments || []).filter((x) => x.id !== a.id))}>✕</button>
-                </span>
-              ))}
-            </div>
-          )}
+          <div className={`composer-attachments ${attachments?.length ? 'has-items' : ''}`} aria-hidden={!attachments?.length}>
+            {(attachments || []).map((a) => (
+              <span key={a.id} className="composer-att">
+                <img src={a.dataUrl} alt={a.name} />
+                <span className="composer-att-name">{a.name}</span>
+                <button type="button" title="Убрать" onClick={() => onAttachmentsChange?.((attachments || []).filter((x) => x.id !== a.id))}>✕</button>
+              </span>
+            ))}
+          </div>
           <div className="composer-row">
             <input ref={fileRef} type="file" accept="image/*,.txt,.log,.md,.json,.yaml,.yml,.csv" multiple hidden onChange={(e) => { void addFiles(e.target.files); e.target.value = ''; }} />
             <button type="button" className="send-btn ghost-btn" title="Прикрепить картинку" onClick={() => fileRef.current?.click()}>📎</button>
@@ -539,9 +537,9 @@ export default function ChatView(props: {
             />
             <div className="composer-actions">
               {isGenerating ? (
-                <button type="button" className="send-btn stop" onClick={onStop} title="Остановить">■</button>
+                <button type="button" className="send-btn stop" onClick={onStop} title="Остановить"><span className="send-icon">■</span></button>
               ) : (
-                <button type="button" className="send-btn" onClick={() => onSend()} disabled={!input.trim() && !(attachments?.length)} title="Отправить">➤</button>
+                <button type="button" className="send-btn" onClick={() => onSend()} disabled={!input.trim() && !(attachments?.length)} title="Отправить"><span className="send-icon">➤</span></button>
               )}
             </div>
           </div>
