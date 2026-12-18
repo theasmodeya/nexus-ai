@@ -32,7 +32,7 @@ export default function NewYearDecor() {
       <div className="ny-garland" aria-hidden="true">
         {bulbs.map((b, i) => (
           <span
-            key={i}
+            key={`ny-${i}`}
             className="ny-bulb"
             style={{
               background: b.color,
@@ -46,7 +46,7 @@ export default function NewYearDecor() {
       <div className="ny-snow" aria-hidden="true">
         {flakes.map((f, i) => (
           <span
-            key={i}
+            key={`ny-${i}`}
             className="ny-flake"
             style={
               {

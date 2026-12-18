@@ -536,8 +536,8 @@ export default function AgentView(props: {
                     {searching ? '…' : 'Найти'}
                   </button>
                 </div>
-                {searchResults.map((r, i) => (
-                  <button key={i} className="tree-file" title={`${r.path}:${r.line}`} onClick={() => onOpenProjectFile?.(r.path)}>
+                {searchResults.map((r) => (
+                  <button key={r.path} className="tree-file" title={`${r.path}:${r.line}`} onClick={() => onOpenProjectFile?.(r.path)}>
                     <span className="file-icon">⌕</span>
                     <span className="file-name">{r.path}:{r.line} — {r.text}</span>
                   </button>
@@ -868,7 +868,7 @@ export default function AgentView(props: {
                 else if (line.startsWith('[model]') || line.startsWith('[cancelled]')) cls = 'info';
                 else if (line.startsWith('[write]') || line.startsWith('[run]')) cls = 'write';
                 return (
-                  <div key={i} className={`term-line ${cls}`}>{line}</div>
+                  <div key={`term-${i}`} className={`term-line ${cls}`}>{line}</div>
                 );
               })}
             </div>

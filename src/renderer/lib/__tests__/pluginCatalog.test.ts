@@ -52,7 +52,7 @@ describe('plugin catalog', () => {
     expect(isCatalogInstallable(ok!)).toBe(false);
   });
 
-  it('merge: remote overrides bundled by id, new ids appended', () => {
+  it('merge: remote does not override bundled by id, bundled wins', () => {
     const bundled: CatalogEntry[] = [
       { id: 'a', name: 'A', description: '', category: 'X' },
       { id: 'b', name: 'B', description: '', category: 'Y' },
@@ -63,7 +63,7 @@ describe('plugin catalog', () => {
     ];
     const merged = mergeCatalogEntries(bundled, remote);
     expect(merged.map((e) => e.id)).toEqual(['a', 'b', 'c']);
-    expect(merged[1].name).toBe('B2');
+    expect(merged[1].name).toBe('B');
   });
 
   it('filter by query (name/description/tags) and category', () => {

@@ -38,6 +38,8 @@ interface PhoneDevice {
   tokenHash: string;
   createdAt: number;
   lastSeenAt: number;
+  /** Токен действителен 30 дней (аудит: без TTL токены оставались вечно). */
+  expiresAt: number;
 }
 
 interface PhoneFileState {
@@ -179,13 +181,30 @@ function readBody(req: http.IncomingMessage): Promise<any> {
   });
 }
 
+function isSameOrigin(req: http.IncomingMessage, origin: string): boolean {
+  // Сервер слушает только localhost — разрешаем только запросы с localhost:PORT.
+  try {
+    return new URL(origin).hostname === 'localhost';
+  } catch {}
+  return false;
+}
+
 function bearerToken(req: http.IncomingMessage): string {
   const h = String(req.headers['authorization'] || '');
   return h.toLowerCase().startsWith('bearer ') ? h.slice(7).trim() : '';
 }
 
+function deviceExpired(d: PhoneDevice): boolean {
+  return typeof d.expiresAt === 'number' && Date.now() > d.expiresAt;
+}
+
 function authDevice(req: http.IncomingMessage): PhoneDevice | null {
   loadFileState();
+  // Отключаем просроченные устройства.
+  if (fileState.devices.some(deviceExpired)) {
+    fileState.devices = fileState.devices.filter((d) => !deviceExpired(d));
+    saveFileState();
+  }
   const token = bearerToken(req);
   if (!token) return null;
   const hash = hashToken(token);
@@ -241,6 +260,7 @@ async function handlePair(req: http.IncomingMessage, res: http.ServerResponse) {
     tokenHash: hashToken(token),
     createdAt: Date.now(),
     lastSeenAt: Date.now(),
+    expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000,
   };
   fileState.devices.push(device);
   saveFileState();
@@ -347,9 +367,18 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
   try { url = new URL(req.url || '/', 'http://localhost'); } catch { sendJson(res, 400, { error: 'bad_url' }); return; }
   const pathname = url.pathname;
 
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, OPTIONS');
+  // CORS только для запросов со своего origin (телефон-страница обслуживается
+  // с тем же host:port). Любой чужой Origin больше не разрешён (аудит).
+  const origin = req.headers.origin;
+  if (origin && !isSameOrigin(req, origin)) {
+    sendJson(res, 403, { error: 'forbidden_origin', errorText: 'Доступ запрещён: чужой origin.' });
+    return;
+  }
+  if (method !== 'GET' || (pathname !== '/' && pathname !== '/index.html')) {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, OPTIONS');
+  }
   if (method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
 
   if (method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
@@ -467,7 +496,9 @@ function startServerLocked() {
     });
   });
   server.on('error', () => { server = null; });
-  try { server.listen(PHONE_PORT, '0.0.0.0'); } catch { server = null; }
+  // HTTP-сервер слушает только localhost: телефон подключается по локальному адресу
+  // компьютера, доступ снаружи сети запрещён.
+  try { server.listen(PHONE_PORT, '127.0.0.1'); } catch { server = null; }
   startDiscoveryLocked();
 }
 

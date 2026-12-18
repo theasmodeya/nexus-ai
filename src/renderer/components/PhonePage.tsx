@@ -106,7 +106,7 @@ export default function PhonePage() {
               <div>
                 <div className="phone-code-boxes" aria-label="Код подключения">
                   {code.slice(0, 5).split('').map((ch, i) => (
-                    <span key={i} className="phone-code-box">{ch}</span>
+                    <span key={`code-box-${ch}`} className="phone-code-box">{ch}</span>
                   ))}
                 </div>
                 <div className="small-muted">{formatCountdown(status?.codeExpiresAt ?? null, now)}</div>

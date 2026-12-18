@@ -83,11 +83,11 @@ export function isCatalogInstallable(entry: CatalogEntry): boolean {
   return !!(entry.bundledExample || entry.manifestUrl);
 }
 
-/** Внешние записи перекрывают встроенные по id; порядок: сначала встроенные, затем новые внешние. */
+/** Внешние записи не перекрывают встроенные: встроенный побеждает по id. */
 export function mergeCatalogEntries(bundled: CatalogEntry[], remote: CatalogEntry[]): CatalogEntry[] {
   const byId = new Map<string, CatalogEntry>();
   for (const e of bundled) byId.set(e.id, e);
-  for (const e of remote) byId.set(e.id, e);
+  for (const e of remote) if (!byId.has(e.id)) byId.set(e.id, e);
   const order: string[] = [];
   for (const e of bundled) if (!order.includes(e.id)) order.push(e.id);
   for (const e of remote) if (!order.includes(e.id)) order.push(e.id);

@@ -2492,12 +2492,12 @@ export default function App() {
                 </div>
                 <div className="diff-view">
                   {pendingDiff?.isNew ? (
-                    <div><div className="diff-line add">+ новый файл ({pendingDiff.totalLines} строк)</div>{pendingDiff.lines.slice(0, 120).map((l, i) => <div key={i} className={`diff-line ${l.type}`}>{l.type === 'add' ? '+' : l.type === 'del' ? '-' : ' '}{l.text}</div>)}</div>
+                    <div><div className="diff-line add">+ новый файл ({pendingDiff.totalLines} строк)</div>{pendingDiff.lines.slice(0, 120).map((l, i) => <div key={`new-${i}-${l.text}`} className={`diff-line ${l.type}`}>{l.type === 'add' ? '+' : l.type === 'del' ? '-' : ' '}{l.text}</div>)}{((pendingDiff?.lines || []).length) > 120 && <div className="diff-line same">… ещё {((pendingDiff?.lines || []).length) - 120} строк</div>}</div>
                   ) : (
                     <div>
                       <div className="diff-summary">{!pendingDiff || pendingDiff.changed === 0 ? 'Без изменений относительно диска' : `Изменено строк: ${pendingDiff.changed}`}</div>
                       {(pendingDiff?.lines || []).slice(0, 300).map((l, i) => (
-                        <div key={i} className={`diff-line ${l.type}`}>{l.type === 'add' ? '+' : l.type === 'del' ? '-' : ' '}{l.text}</div>
+                        <div key={`chg-${i}-${l.text}`} className={`diff-line ${l.type}`}>{l.type === 'add' ? '+' : l.type === 'del' ? '-' : ' '}{l.text}</div>
                       ))}
                       {(pendingDiff?.lines.length || 0) > 300 && <div className="diff-line same">… ещё {(pendingDiff!.lines.length) - 300} строк</div>}
                     </div>

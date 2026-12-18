@@ -278,8 +278,8 @@ export default function SettingsPage(props: {
                 <div><div className="stats-big">{stats.answers}</div><div className="small-muted" style={{ marginTop: 2 }}>ответов с usage</div></div>
               </div>
               <div className="stats-bars">
-                {stats.days.map((d, i) => (
-                  <div key={i} className="stats-bar-col" title={`${d.label}: ~${d.tokens.toLocaleString('ru-RU')} токенов`}>
+                {stats.days.map((d) => (
+                  <div key={d.label} className="stats-bar-col" title={`${d.label}: ~${d.tokens.toLocaleString('ru-RU')} токенов`}>
                     <div className="stats-bar" style={{ height: `${Math.max(3, Math.round((d.tokens / stats.maxTokens) * 100))}%` }} />
                     <div className="stats-bar-label">{d.label}</div>
                   </div>
