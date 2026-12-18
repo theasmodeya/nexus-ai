@@ -767,8 +767,30 @@ export default function AgentView(props: {
           </div>
           <div className="conveyor-feed">
             {runs.length === 0 ? (
-              <div className="small-muted" style={{ padding: '8px 4px', lineHeight: 1.6 }}>
-                Здесь виден конвейер: этапы трёх нейросетей, прогресс, токены и таймер. Запусти задачу в чате слева — этапы появятся здесь автоматически.
+              <div className="conveyor-empty">
+                <div className="conveyor-empty-title">{isPlan ? '📐 План: три нейросети ждут запуска' : '🔨 Конвейер: три нейросети ждут запуска'}</div>
+                <div className="conveyor-stages">
+                  {(isPlan
+                    ? [
+                        { icon: '🔍', title: 'Аналитик', sub: 'разбирает задачу и риски' },
+                        { icon: '📐', title: 'Архитектор плана', sub: 'составляет пошаговый план' },
+                        { icon: '🧐', title: 'Проверяющий план', sub: 'исправляет пропуски' },
+                      ]
+                    : [
+                        { icon: '🔍', title: 'Кодировщик', sub: 'пишет черновик кода' },
+                        { icon: '🔍', title: 'Проверяющий', sub: 'улучшает и проверяет' },
+                        { icon: '🔧', title: 'Исправляющий', sub: 'чинит ошибки' },
+                      ]).map((s) => (
+                    <div key={s.title} className="conveyor-stage-card">
+                      <span className="conveyor-stage-icon">{s.icon}</span>
+                      <div>
+                        <div className="conveyor-stage-title">{s.title}</div>
+                        <div className="conveyor-stage-sub">{s.sub}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="small-muted" style={{ padding: '8px 4px', lineHeight: 1.6 }}>Запусти задачу в чате слева — этапы появятся здесь автоматически.</div>
               </div>
             ) : (
               runs.slice().reverse().map((run) => (
@@ -838,11 +860,17 @@ export default function AgentView(props: {
           </div>
           {!hideTerminal && (
             <div className="terminal" ref={termRef} onScroll={handleTermScroll} style={{ height: terminalH, minHeight: terminalH }}>
-              {terminalLines.map((line, i) => (
-                <div key={i} className={`term-line ${line.startsWith('[error]') ? 'err' : line.startsWith('[done]') || line.startsWith('[out]') ? 'ok' : line.startsWith('[pipeline]') ? 'info' : ''}`}>
-                  {line}
-                </div>
-              ))}
+              {terminalLines.map((line, i) => {
+                let cls = '';
+                if (line.startsWith('[error]')) cls = 'err';
+                else if (line.startsWith('[done]') || line.startsWith('[out]')) cls = 'ok';
+                else if (line.startsWith('[pipeline]')) cls = 'info';
+                else if (line.startsWith('[model]') || line.startsWith('[cancelled]')) cls = 'info';
+                else if (line.startsWith('[write]') || line.startsWith('[run]')) cls = 'write';
+                return (
+                  <div key={i} className={`term-line ${cls}`}>{line}</div>
+                );
+              })}
             </div>
           )}
 
@@ -859,9 +887,12 @@ export default function AgentView(props: {
               placeholder={projectRoot ? 'Вход программы (stdin), например: 5 + 3 или числа по строкам' : 'Сначала открой папку проекта слева (кнопка «Папка»)'}
               rows={2}
             />
-            <div className="small-muted" style={{ marginTop: 0 }}>
-              C++ — g++, Python — python/py, C# — dotnet run по .csproj, JS — node, HTML — браузер, Bash/Rust/Go/Java — соответствующими тулчейнами. Вывод появится в терминале выше.
-            </div>
+            <details style={{ marginTop: 8 }}>
+              <summary style={{ cursor: 'pointer', fontSize: 11, color: 'var(--text-muted)' }}>Как запускается</summary>
+              <div className="small-muted" style={{ marginTop: 6, lineHeight: 1.6 }}>
+                C++ — g++, Python — python/py, C# — dotnet run по .csproj, JS — node, HTML — браузер, Bash/Rust/Go/Java — соответствующими тулчейнами. Вывод появится в терминале выше.
+              </div>
+            </details>
             {lastBackup && (
               <div style={{ marginTop: 8 }}>
                 <button className="btn ghost" style={{ padding: '5px 12px', fontSize: 12 }} onClick={() => onRollback?.()} title={lastBackup.backupRel}>
