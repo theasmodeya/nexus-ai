@@ -1805,27 +1805,40 @@ option:checked { background-color: #4f46e5; color: #ffffff; }
   0% { box-shadow: 0 0 0 2px rgba(62, 207, 142, 0.75), 0 0 28px rgba(62, 207, 142, 0.45); }
   100% { box-shadow: 0 4px 18px rgba(0,0,0,0.2); }
 }
-/* Тонкая градиентная рамка: 1px градиент через border-image-подложку + внутренний фон */
+/* Тонкая градиентная рамка ТОЛЬКО на контуре: внутри непрозрачная подложка
+   (нельзя var(--bg-panel): в стеклянной теме он полупрозрачный и градиент
+   просвечивал через весь композер на скриншоте v0.5.5). */
 .composer, .agent-composer {
   border: 1px solid transparent;
   background:
-    linear-gradient(var(--bg-panel, #181d28), var(--bg-panel, #181d28)) padding-box,
-    linear-gradient(135deg, rgba(34,211,238,.55), rgba(129,140,248,.45), rgba(232,121,249,.55), rgba(62,207,142,.4)) border-box;
+    linear-gradient(#171b24, #171b24) padding-box,
+    linear-gradient(135deg, rgba(34,211,238,.7), rgba(129,140,248,.55), rgba(232,121,249,.7), rgba(62,207,142,.5)) border-box;
 }
 [data-theme="light"] .composer, [data-theme="light"] .agent-composer {
   background:
     linear-gradient(#ffffff, #ffffff) padding-box,
-    linear-gradient(135deg, rgba(34,211,238,.6), rgba(129,140,248,.5), rgba(232,121,249,.55)) border-box;
+    linear-gradient(135deg, rgba(34,211,238,.65), rgba(129,140,248,.55), rgba(232,121,249,.6)) border-box;
 }
 /* Во время генерации градиент бежит по рамке синхронно с «оком» */
 .composer.composer-generating, .agent-composer.composer-generating {
   border: 1px solid transparent !important;
   background:
-    linear-gradient(var(--bg-panel, #181d28), var(--bg-panel, #181d28)) padding-box,
+    linear-gradient(#171b24, #171b24) padding-box,
     linear-gradient(90deg, #22d3ee, #818cf8, #e879f9, #22d3ee) border-box;
   background-size: 100% 100%, 220% 100%;
   animation: nx-composer-frame 2.2s linear infinite, nx-composer-glow 1.9s ease-in-out infinite;
 }
+[data-theme="light"] .composer.composer-generating,
+[data-theme="light"] .agent-composer.composer-generating {
+  background:
+    linear-gradient(#ffffff, #ffffff) padding-box,
+    linear-gradient(90deg, #22d3ee, #818cf8, #e879f9, #22d3ee) border-box;
+  background-size: 100% 100%, 220% 100%;
+}
+/* Picker модели — слева над композером, вровень с его левым краем (v0.5.6) */
+.composer-stack { width: 100%; max-width: 860px; display: flex; flex-direction: column; }
+.composer-stack .composer, .composer-stack .agent-composer { width: 100%; max-width: none; box-sizing: border-box; }
+.model-picker-wrap { position: relative; align-self: flex-start; margin: 0 0 8px 4px; display: flex; }
 .composer-done { animation: nx-done-glow 1.2s ease-out both !important; }
 /* Плавная смена темы */
 body, .app-shell, .content, .sidebar, .statusbar, .chat-messages, .composer, .agent-composer, .topbar {

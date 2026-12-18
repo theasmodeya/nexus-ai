@@ -676,6 +676,7 @@ export default function ChatView(props: {
         <button className="scroll-down-btn" onClick={scrollBottomNow} title="Вниз к последнему сообщению">↓ Вниз</button>
       )}
       <div className="composer-wrap" style={{ flexDirection: 'column', alignItems: 'center' }}>
+        <div className="composer-stack">
         {props.onModelChange && (
           <div className="model-picker-wrap">
             <button type="button" className="chip model-picker-btn" onClick={() => setPickerOpen((v) => !v)} title="Быстрый выбор модели: последние, избранное и все модели">
@@ -748,6 +749,7 @@ export default function ChatView(props: {
             <span>Enter — отправить · Shift+Enter — новая строка · Ctrl+K — команды · Ctrl+F — поиск по чату{listening ? ' · 🎤 слушаю…' : ''}</span>
             <span>{noKey ? 'Демо-режим (без ключа)' : providerName}</span>
           </div>
+        </div>
         </div>
       </div>
       {lightboxSrc && (
