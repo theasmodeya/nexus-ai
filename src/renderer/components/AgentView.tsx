@@ -301,6 +301,7 @@ export default function AgentView(props: {
   theme?: string;
   editorFontSize?: number;
   zenMode?: boolean;
+  onCloseFile?: (name: string) => void;
   selectedFileName: string;
   setSelectedFileName: (n: string) => void;
   terminalLines: string[];
@@ -309,7 +310,7 @@ export default function AgentView(props: {
   pluginCommands?: { id: string; title: string; prompt: string }[];
   onOpenAgents: () => void;
 }) {
-  const { session, agentInput, setAgentInput, pipelineMode, onPipelineModeChange, onRun, onStopPipeline, busy, runs, openFiles, activeFile, selectedFileName, setSelectedFileName, terminalLines, onExport, exportEnabled, pluginCommands, onOpenAgents, projectRoot, projectFiles, onPickProject, onOpenProjectFile, onEditorChange, onRunFile, attachments, onAttachmentsChange, onImplementPlan, lastBackup, onRollback, gitEntries, gitIsRepo, onRefreshGit, onGitFileClick, gitDraft, onGitDraftChange, onGitCommit, onGitGenerateMessage, onSearchProject, theme, editorFontSize, zenMode } = props;
+  const { session, agentInput, setAgentInput, pipelineMode, onPipelineModeChange, onRun, onStopPipeline, busy, runs, openFiles, activeFile, selectedFileName, setSelectedFileName, terminalLines, onExport, exportEnabled, pluginCommands, onOpenAgents, projectRoot, projectFiles, onPickProject, onOpenProjectFile, onEditorChange, onRunFile, attachments, onAttachmentsChange, onImplementPlan, lastBackup, onRollback, gitEntries, gitIsRepo, onRefreshGit, onGitFileClick, gitDraft, onGitDraftChange, onGitCommit, onGitGenerateMessage, onSearchProject, theme, editorFontSize, zenMode, onCloseFile } = props;
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<{ path: string; line: number; text: string }[]>([]);
   const [searching, setSearching] = useState(false);
@@ -344,10 +345,18 @@ export default function AgentView(props: {
   const effectiveHideRight = hideRight || !!zenMode;
   const [hideTerminal, setHideTerminal] = useState(false);
 
+  const [showFeedDown, setShowFeedDown] = useState(false);
+  const prevAgentMsgCountRef = useRef(0);
   const runStagesKey = runs[0]?.stages.map((s) => s.status).join(',') || '';
   const lastAgentMsgContent = session?.messages[session.messages.length - 1]?.content;
   useEffect(() => {
-    if (stickFeedRef.current) endRef.current?.scrollIntoView({ behavior: 'smooth' });
+    // Не «отбрасываем» вид, пока пользователь читает историю во время стрима:
+    // следуем за новым текстом только если он уже у низа; smooth — лишь на новое сообщение.
+    if (!stickFeedRef.current) return;
+    const count = session?.messages.length || 0;
+    const isNewMessage = count !== prevAgentMsgCountRef.current;
+    prevAgentMsgCountRef.current = count;
+    endRef.current?.scrollIntoView({ behavior: isNewMessage ? 'smooth' : 'auto', block: 'end' });
   }, [runs.length, runStagesKey, session?.messages.length, lastAgentMsgContent]);
   useEffect(() => {
     if (!hideTerminal && stickTermRef.current) termRef.current?.scrollTo({ top: termRef.current.scrollHeight });
@@ -357,6 +366,12 @@ export default function AgentView(props: {
     const el = feedRef.current;
     if (!el) return;
     stickFeedRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 90;
+    setShowFeedDown(!stickFeedRef.current);
+  }
+  function scrollFeedBottomNow() {
+    stickFeedRef.current = true;
+    setShowFeedDown(false);
+    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }
   function handleTermScroll() {
     const el = termRef.current;
@@ -365,9 +380,15 @@ export default function AgentView(props: {
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    // Ctrl+A выделяет только текст этого поля, а не весь текст программы
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+      e.preventDefault();
+      e.currentTarget.select();
+      return;
+    }
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      onRun();
+      if (!busy) onRun();
     }
   }
 
@@ -419,19 +440,13 @@ export default function AgentView(props: {
     window.addEventListener('mouseup', onUp);
   }
 
+  // На пустом экране агента — только три подсказки (по просьбе пользователя).
   const samples: { title: string; prompt: string }[] = [
-    ...(pluginCommands || []).map((c) => ({ title: c.title, prompt: c.prompt })),
-    ...(isPlan
-      ? [
-          { title: 'Составь план калькулятора на C++', prompt: 'Составь план калькулятора на C++' },
-          { title: 'Спланируй сортировку на Python по шагам', prompt: 'Спланируй сортировку массива на Python по шагам' },
-          { title: 'План программы на C#: этапы, файлы, проверка', prompt: 'План программы на C#: этапы, файлы, проверка' },
-        ]
-      : [
-          { title: 'Сделай калькулятор на C++', prompt: 'Сделай калькулятор на C++' },
-          { title: 'Сделай калькулятор на Python', prompt: 'Сделай калькулятор на Python' },
-          { title: 'Напиши программу сортировки массива на C#', prompt: 'Напиши программу сортировки массива на C#' },
-        ]),
+    { title: '💡 Объясни код простыми словами', prompt: 'Объясни код простыми словами' },
+    { title: '🧮 Напиши калькулятор на C++', prompt: 'Напиши калькулятор на C++' },
+    ...(pluginCommands || [])
+      .filter((c) => c.id === 'beta-auto-plugins' || c.title.includes('Авто-плагины'))
+      .map((c) => ({ title: c.title, prompt: c.prompt })),
   ];
 
   // @-упоминания файлов проекта в задаче: автодополнение по файлам открытой папки.
@@ -682,6 +697,9 @@ export default function AgentView(props: {
           )}
           <div ref={endRef} />
         </div>
+        {showFeedDown && (
+          <button type="button" className="agent-scroll-down-btn" onClick={scrollFeedBottomNow} title="Вниз к последнему сообщению">↓ Вниз</button>
+        )}
 
         <div className={`agent-composer ${busy ? 'composer-generating' : ''}`}>
           <div className={`composer-attachments ${attachments?.length ? 'has-items' : ''}`} aria-hidden={!attachments?.length}>
@@ -712,7 +730,6 @@ export default function AgentView(props: {
               onPaste={(e) => { if (e.clipboardData?.files?.length) { e.preventDefault(); void addAgentFiles(e.clipboardData.files); } }}
               placeholder={isPlan ? 'Опиши задачу для планирования... Например: Составь план калькулятора на C++. Файл проекта — через @' : 'Опиши задачу для агента... Например: Сделай калькулятор на C++. Файл проекта — через @ (подставится его содержимое)'}
               rows={2}
-              disabled={busy}
               style={{ flex: 1 }}
             />
           </div>
@@ -770,7 +787,16 @@ export default function AgentView(props: {
           <div className="file-tabs">
             {openFiles.map((f) => (
               <button key={f.name} className={`file-tab ${f.name === selectedFileName ? 'active' : ''}`} onClick={() => setSelectedFileName(f.name)}>
-                {f.name}
+                <span className="file-tab-name">{f.name}</span>
+                {onCloseFile && openFiles.length > 1 && (
+                  <span
+                    className="file-tab-close"
+                    title={`Закрыть ${f.name}`}
+                    onClick={(e) => { e.stopPropagation(); onCloseFile(f.name); }}
+                  >
+                    ✕
+                  </span>
+                )}
               </button>
             ))}
             {activeFile && (/\.html?$/i.test(activeFile.name) || /\.md$/i.test(activeFile.name)) && (

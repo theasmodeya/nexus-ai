@@ -363,6 +363,12 @@ export default function ChatView(props: {
   const currentModelLabel = (modelOptions || []).find((o) => o.key === props.currentModelKey)?.label || 'Модель не выбрана';
 
   function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    // Ctrl+A выделяет только текст этого поля, а не весь текст программы
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+      e.preventDefault();
+      e.currentTarget.select();
+      return;
+    }
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       onSend();
@@ -455,12 +461,12 @@ export default function ChatView(props: {
     try { recognitionRef.current?.stop(); } catch {}
   }, []);
 
+  // На пустом чате — только три подсказки (по просьбе пользователя).
   const suggestions: { title: string; prompt: string; icon: string }[] = [
-    ...(pluginCommands || []).slice(0, 4).map((c) => ({ title: c.title, prompt: c.prompt, icon: '✨' })),
-    { title: 'Объясни код простыми словами', prompt: 'Объясни код простыми словами', icon: '💡' },
-    { title: 'Напиши калькулятор на C++', prompt: 'Напиши калькулятор на C++', icon: '🧮' },
-    { title: 'Как работает async/await?', prompt: 'Как работает async/await?', icon: '⏳' },
-    { title: 'Сделай пример на C#', prompt: 'Сделай пример на C#', icon: '🟣' },
+    ...(pluginCommands || [])
+      .filter((c) => c.id === 'beta-learning-pipeline' || c.id === 'beta-auto-plugins')
+      .map((c) => ({ title: c.title, prompt: c.prompt, icon: c.id === 'beta-learning-pipeline' ? '🧠' : '🧩' })),
+    { title: 'Калькулятор на C++', prompt: 'Напиши калькулятор на C++', icon: '🧮' },
   ];
 
   const hasCompare = !!compareOn;
@@ -630,7 +636,7 @@ export default function ChatView(props: {
                       )}
                       {editingId === m.id ? (
                         <div className="msg-edit-box">
-                          <textarea value={editingDraft} onChange={(e) => setEditingDraft(e.target.value)} rows={3} autoFocus />
+                          <textarea value={editingDraft} onChange={(e) => setEditingDraft(e.target.value)} onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); e.currentTarget.select(); } }} rows={3} autoFocus />
                           <div className="msg-edit-actions">
                             <button className="btn ghost" style={{ padding: '4px 10px', fontSize: 12 }} onClick={() => setEditingId(null)}>Отмена</button>
                             <button className="btn primary" style={{ padding: '4px 12px', fontSize: 12 }} disabled={!editingDraft.trim() || isGenerating} onClick={() => { const id = m.id; const t = editingDraft; setEditingId(null); onEditAndResend?.(id, t); }}>Отправить заново</button>
@@ -681,7 +687,7 @@ export default function ChatView(props: {
       {showScrollDown && (
         <button className="scroll-down-btn" onClick={scrollBottomNow} title="Вниз к последнему сообщению">↓ Вниз</button>
       )}
-      <div className="composer-wrap" style={{ flexDirection: 'column', alignItems: 'center' }}>
+      <div className="composer-wrap" style={{ flexDirection: 'row', alignItems: 'center' }}>
         {props.onModelChange && (
           <div className="model-picker-wrap">
             <button type="button" className="chip model-picker-btn" onClick={() => setPickerOpen((v) => !v)} title="Быстрый выбор модели: последние, избранное и все модели">

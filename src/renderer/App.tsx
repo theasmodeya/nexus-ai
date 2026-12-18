@@ -1875,6 +1875,19 @@ export default function App() {
     setSelectedFileName(rel);
   }
 
+  // Закрытие вкладки файла: файл на диске не удаляется, уходит только из редактора.
+  function handleCloseFile(name: string) {
+    if (openFiles.length <= 1) return;
+    const idx = openFiles.findIndex((f) => f.name === name);
+    if (idx < 0) return;
+    const next = openFiles.filter((f) => f.name !== name);
+    setOpenFiles(next);
+    if (selectedFileName === name) {
+      const neighbor = next[Math.min(idx, next.length - 1)] || next[0];
+      if (neighbor) setSelectedFileName(neighbor.name);
+    }
+  }
+
   const editorWriteTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
   function handleEditorChange(name: string, content: string) {
@@ -2325,6 +2338,7 @@ export default function App() {
               onPickProject={handlePickProject}
               onOpenProjectFile={handleOpenProjectFile}
               onEditorChange={handleEditorChange}
+              onCloseFile={handleCloseFile}
               onRunFile={handleRunFile}
               attachments={agentAttachments}
               onAttachmentsChange={setAgentAttachments}

@@ -1910,19 +1910,39 @@ body, .app-shell, .content, .sidebar, .statusbar, .chat-messages, .composer, .ag
 }
 
 /* ================= v0.5.8: picker слева от композера, голосовая ошибка ================= */
-/* Плашка модели — в пустой зоне слева от композера, по центру его высоты */
+/* Плашка модели — слева от композера С ЗАРЕЗЕРВИРОВАННЫМ местом (v0.5.9):
+   раньше стояла absolute поверх и налезала на кнопки 📎/🎤 на ширине окна пользователя. */
 .composer-wrap { position: relative; }
 .composer-wrap > .model-picker-wrap {
-  position: absolute; left: 24px; top: 50%; transform: translateY(-50%);
-  width: auto; max-width: none; margin: 0; z-index: 70;
+  position: relative; flex: 0 0 auto; width: auto; max-width: none;
+  margin: 0 12px 0 0; z-index: 70;
 }
+.composer-wrap > .composer-stack { flex: 1 1 auto; min-width: 0; margin: 0 auto; }
 .composer-wrap > .model-picker-wrap .model-picker-pop {
-  bottom: auto; top: calc(100% + 8px); left: 0;
+  bottom: calc(100% + 8px); top: auto; left: 0;
 }
 .voice-error-text { color: #e8c86a; animation: nx-fade-up 0.2s ease both; }
 @media (max-width: 1250px) {
-  /* Узкое окно: слева от композера места нет — плашка обычной строкой над ним слева */
-  .composer-wrap > .model-picker-wrap {
-    position: static; transform: none; align-self: flex-start; margin: 0 0 8px 4px;
-  }
+  /* Узкое окно: места слева нет — колонкой: плашка строкой над композером слева */
+  .composer-wrap { flex-direction: column !important; align-items: stretch !important; }
+  .composer-wrap > .model-picker-wrap { align-self: flex-start; margin: 0 0 8px 4px; }
 }
+/* Крестик закрытия вкладки файла */
+.file-tab { display: inline-flex; align-items: center; gap: 6px; }
+.file-tab-close {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; border-radius: 999px; font-size: 10px; line-height: 1;
+  opacity: 0; transition: opacity 0.15s ease, background 0.15s ease;
+}
+.file-tab:hover .file-tab-close, .file-tab.active .file-tab-close { opacity: 0.75; }
+.file-tab-close:hover { opacity: 1; background: rgba(255,255,255,0.14); }
+/* Кнопка «↓ Вниз» в ленте агента */
+.agent-center { position: relative; }
+.agent-scroll-down-btn {
+  position: absolute; bottom: 150px; left: 0; right: 0; margin: 0 auto; width: fit-content; z-index: 40;
+  background: var(--nx-glass); backdrop-filter: blur(12px) saturate(1.4); -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  border: 1px solid var(--border); color: var(--text); border-radius: 999px;
+  padding: 7px 16px; font-size: 12px; font-weight: 600; cursor: pointer;
+  box-shadow: var(--nx-shadow-soft); animation: nx-fade-up 0.2s ease both;
+}
+.agent-scroll-down-btn:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
