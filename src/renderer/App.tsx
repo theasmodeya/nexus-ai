@@ -173,6 +173,18 @@ export default function App() {
 
   // chat state
   const [input, setInput] = useState('');
+  // Черновик композера по сессиям: текст не «перетекает» между чатами при переключении.
+  const chatDraftsRef = useRef<Record<string, string>>({});
+  const inputLatestRef = useRef('');
+  const prevChatSessionRef = useRef<string | null>(null);
+  useEffect(() => { inputLatestRef.current = input; }, [input]);
+  useEffect(() => {
+    const prev = prevChatSessionRef.current;
+    if (prev === activeSessionId) return;
+    if (prev) chatDraftsRef.current[prev] = inputLatestRef.current;
+    if (activeSessionId) setInput(chatDraftsRef.current[activeSessionId] || '');
+    prevChatSessionRef.current = activeSessionId;
+  }, [activeSessionId]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [chatAttachments, setChatAttachments] = useState<Attachment[]>([]);
   const [eyeReading, setEyeReading] = useState<{ until: number; durationMs: number } | null>(null);
@@ -219,6 +231,16 @@ export default function App() {
   const [projectRoot, setProjectRoot] = useState<string | null>(null);
   const [projectFiles, setProjectFiles] = useState<ProjectFileEntry[]>([]);
   const [pendingDiskWrite, setPendingDiskWrite] = useState<{ files: { relPath: string; content: string }[] } | null>(null);
+  // Diff для модалки записи считается один раз на пару (prev,next), а не на каждый рендер App.
+  const pendingDiff = useMemo(() => {
+    if (!pendingDiskWrite?.files?.length) return null;
+    const rel = diffRel || pendingDiskWrite.files[0]?.relPath || '';
+    const next = pendingDiskWrite.files.find((f) => f.relPath === rel)?.content || '';
+    const prev = diskOriginals[rel] ?? null;
+    if (prev === null) return { isNew: true as const, lines: computeLineDiff('', next), totalLines: next.split(/\r?\n/).length, changed: 0 };
+    const lines = computeLineDiff(prev, next);
+    return { isNew: false as const, lines, totalLines: 0, changed: lines.filter((l) => l.type !== 'same').length };
+  }, [pendingDiskWrite, diffRel, diskOriginals]);
   const [diskWriteBusy, setDiskWriteBusy] = useState(false);
   const [lastBackup, setLastBackup] = useState<{ rel: string; backupRel: string } | null>(null);
   const [terminalLines, setTerminalLines] = useState<string[]>([
@@ -1175,7 +1197,7 @@ export default function App() {
             }
           }
           const errText = (failureText || comp.output || comp.error || 'ошибка компиляции').slice(0, 4000);
-          setTerminalLines((prev) => [...prev, `[autofix] Попытка ${attempt}: ошибка компиляции:\n${errText.split('\n').slice(0, MAX_ATTACHMENTS_PER_MESSAGE).join('\n')}`]);
+          setTerminalLines((prev) => [...prev, `[autofix] Попытка ${attempt}: ошибка компиляции:\n${errText.split('\n').slice(0, 40).join('\n')}`]);
           if (!fixer) break;
           const provider = settings.providers.find((p) => p.id === fixer.provider) || settings.providers[0];
           if (!providerHasKey(provider)) {
@@ -2340,7 +2362,10 @@ export default function App() {
         <span title="Git-ветка">⎇ {gitBranch || (gitIsRepo ? '—' : 'не git')}</span>
         <span title="Папка проекта">{projectRoot ? projectRoot.split(/[\\/]/).filter(Boolean).pop() : 'без папки'}</span>
         <span title="Активная модель">{settings.activeChatModel.provider}/{settings.activeChatModel.model}</span>
-        <span title="Токены активной сессии">сессия: ~{(activeSession ? sessionTotalTokens(activeSession) : 0).toLocaleString('ru-RU')} ток.</span>
+        <span className="statusbar-ctx" title="Токены активной сессии (оценка относительно окна 128k)">
+          <span className="statusbar-ctx-bar"><span style={{ width: `${Math.min(100, Math.round((activeSession ? sessionTotalTokens(activeSession) : 0) / 1280))}%`, background: (activeSession ? sessionTotalTokens(activeSession) : 0) > 108800 ? '#f06a6a' : (activeSession ? sessionTotalTokens(activeSession) : 0) > 76800 ? '#f2c94c' : '#3ecf8e' }} /></span>
+          сессия: ~{(activeSession ? sessionTotalTokens(activeSession) : 0).toLocaleString('ru-RU')} ток.
+        </span>
         <span style={{ marginLeft: 'auto' }} title="Последний ответ">
           {(() => {
             const last = activeSession ? [...activeSession.messages].reverse().find((m) => m.role === 'assistant') : undefined;
@@ -2452,25 +2477,17 @@ export default function App() {
                   )}
                 </div>
                 <div className="diff-view">
-                  {(() => {
-                    const rel = diffRel || pendingDiskWrite.files[0]?.relPath || '';
-                    const next = pendingDiskWrite.files.find((f) => f.relPath === rel)?.content || '';
-                    const prev = diskOriginals[rel] ?? null;
-                    if (prev === null) {
-                      return <div><div className="diff-line add">+ новый файл ({next.split(/\r?\n/).length} строк)</div>{computeLineDiff('', next).slice(0, 120).map((l, i) => <div key={i} className={`diff-line ${l.type}`}>{l.type === 'add' ? '+' : l.type === 'del' ? '-' : ' '}{l.text}</div>)}</div>;
-                    }
-                    const lines = computeLineDiff(prev, next);
-                    const changed = lines.filter((l) => l.type !== 'same').length;
-                    return (
-                      <div>
-                        <div className="diff-summary">{changed === 0 ? 'Без изменений относительно диска' : `Изменено строк: ${changed}`}</div>
-                        {lines.slice(0, 300).map((l, i) => (
-                          <div key={i} className={`diff-line ${l.type}`}>{l.type === 'add' ? '+' : l.type === 'del' ? '-' : ' '}{l.text}</div>
-                        ))}
-                        {lines.length > 300 && <div className="diff-line same">… ещё {lines.length - 300} строк</div>}
-                      </div>
-                    );
-                  })()}
+                  {pendingDiff?.isNew ? (
+                    <div><div className="diff-line add">+ новый файл ({pendingDiff.totalLines} строк)</div>{pendingDiff.lines.slice(0, 120).map((l, i) => <div key={i} className={`diff-line ${l.type}`}>{l.type === 'add' ? '+' : l.type === 'del' ? '-' : ' '}{l.text}</div>)}</div>
+                  ) : (
+                    <div>
+                      <div className="diff-summary">{!pendingDiff || pendingDiff.changed === 0 ? 'Без изменений относительно диска' : `Изменено строк: ${pendingDiff.changed}`}</div>
+                      {(pendingDiff?.lines || []).slice(0, 300).map((l, i) => (
+                        <div key={i} className={`diff-line ${l.type}`}>{l.type === 'add' ? '+' : l.type === 'del' ? '-' : ' '}{l.text}</div>
+                      ))}
+                      {(pendingDiff?.lines.length || 0) > 300 && <div className="diff-line same">… ещё {(pendingDiff!.lines.length) - 300} строк</div>}
+                    </div>
+                  )}
                 </div>
               </div>
             )}

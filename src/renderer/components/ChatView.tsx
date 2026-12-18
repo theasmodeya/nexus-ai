@@ -140,6 +140,7 @@ export default function ChatView(props: {
   const endRef = useRef<HTMLDivElement | null>(null);
   const messagesRef = useRef<HTMLDivElement | null>(null);
   const stickBottomRef = useRef(true);
+  const [showScrollDown, setShowScrollDown] = useState(false);
   const prevMsgCountRef = useRef(0);
   const taRef = useRef<HTMLTextAreaElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -208,6 +209,13 @@ export default function ChatView(props: {
     const el = messagesRef.current;
     if (!el) return;
     stickBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 90;
+    setShowScrollDown(!stickBottomRef.current);
+  }
+
+  function scrollBottomNow() {
+    stickBottomRef.current = true;
+    setShowScrollDown(false);
+    endRef.current?.scrollIntoView({ behavior: 'smooth' });
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
@@ -498,8 +506,11 @@ export default function ChatView(props: {
         </div>
       </div>
 
+      {showScrollDown && (
+        <button className="scroll-down-btn" onClick={scrollBottomNow} title="Вниз к последнему сообщению">↓ Вниз</button>
+      )}
       <div className="composer-wrap">
-        <div className="composer">
+        <div className={`composer ${isGenerating ? 'composer-generating' : ''}`}>
           {!!attachments?.length && (
             <div className="composer-attachments">
               {attachments.map((a) => (

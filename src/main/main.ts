@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, safeStorage, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, safeStorage, shell, type IpcMainInvokeEvent } from 'electron';
 import path from 'path';
 import fs from 'fs';
 import { spawn } from 'child_process';
@@ -827,7 +827,7 @@ function createWindow() {
       preload: path.join(__dirname, '../preload/preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      sandbox: true,
     },
   });
 
@@ -850,23 +850,54 @@ function createWindow() {
     shell.openExternal(url);
     return { action: 'deny' };
   });
+
+  // Навигация главного окна — только сам интерфейс (file:// в проде, localhost:5173 в dev);
+  // всё остальное уходит во внешний браузер, а не заменяет интерфейс внутри окна.
+  win.webContents.on('will-navigate', (event, url) => {
+    const ok = url.startsWith('file://') || url.startsWith('http://localhost:5173') || url.startsWith('http://127.0.0.1:5173');
+    if (!ok) {
+      event.preventDefault();
+      void shell.openExternal(url);
+    }
+  });
+
+  // Разрешения сессии не одобряются молча: только голосовой ввод (media) из главного фрейма интерфейса.
+  win.webContents.session.setPermissionRequestHandler((_wc, permission, callback, details) => {
+    const url = details.requestingUrl || '';
+    const trusted = url.startsWith('file://') || url.startsWith('http://localhost:5173') || url.startsWith('http://127.0.0.1:5173');
+    callback(trusted && permission === 'media');
+  });
+}
+
+// IPC доступен только главному фрейму интерфейса: чужие фреймы (например, HTML-превью в iframe)
+// дёргать store/fs/update не смогут.
+function isTrustedSender(event: IpcMainInvokeEvent): boolean {
+  const url = event.senderFrame?.url || '';
+  return url.startsWith('file://') || url.startsWith('http://localhost:5173') || url.startsWith('http://127.0.0.1:5173');
+}
+
+function handleTrusted(channel: string, listener: (event: IpcMainInvokeEvent, ...args: any[]) => any) {
+  ipcMain.handle(channel, (event, ...args: any[]) => {
+    if (!isTrustedSender(event)) throw new Error(`IPC ${channel}: недоверенный отправитель`);
+    return listener(event, ...args);
+  });
 }
 
 app.whenReady().then(() => {
-  ipcMain.handle('store:get', (_e, key: string) => {
+  handleTrusted('store:get', (_e, key: string) => {
     const store = readStore();
     return store[key] ?? null;
   });
-  ipcMain.handle('store:set', (_e, key: string, value: unknown) => {
+  handleTrusted('store:set', (_e, key: string, value: unknown) => {
     const store = readStore();
     store[key] = value;
     writeStore(store);
     return true;
   });
-  ipcMain.handle('store:getAll', () => readStore());
-  ipcMain.handle('app:version', () => app.getVersion());
+  handleTrusted('store:getAll', () => readStore());
+  handleTrusted('app:version', () => app.getVersion());
 
-  ipcMain.handle('plugins:discover', (_e, roots?: string[]) => {
+  handleTrusted('plugins:discover', (_e, roots?: string[]) => {
     const useRoots = Array.isArray(roots) && roots.length ? roots : defaultDiscoverRoots();
     const results: FoundPlugin[] = [];
     const state = { visited: 0 };
@@ -883,19 +914,19 @@ app.whenReady().then(() => {
       return true;
     });
   });
-  ipcMain.handle('plugins:listInstalled', () => listInstalledPluginsRaw());
-  ipcMain.handle('plugins:install', (_e, srcPath: string) => installPluginFromFolder(srcPath));
-  ipcMain.handle('plugins:pickFolder', async () => {
+  handleTrusted('plugins:listInstalled', () => listInstalledPluginsRaw());
+  handleTrusted('plugins:install', (_e, srcPath: string) => installPluginFromFolder(srcPath));
+  handleTrusted('plugins:pickFolder', async () => {
     const res = await dialog.showOpenDialog({ properties: ['openDirectory'] });
     return res.canceled || !res.filePaths.length ? null : res.filePaths[0];
   });
-  ipcMain.handle('plugins:openUserFolder', async () => {
+  handleTrusted('plugins:openUserFolder', async () => {
     const dir = getUserPluginsDir();
     fs.mkdirSync(dir, { recursive: true });
     const err = await shell.openPath(dir);
     return !err;
   });
-  ipcMain.handle('plugins:remove', (_e, id: string) => {
+  handleTrusted('plugins:remove', (_e, id: string) => {
     try {
       const clean = String(id || '').trim();
       if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(clean) || clean.includes('..')) return { ok: false, error: 'Некорректный id плагина' };
@@ -908,12 +939,12 @@ app.whenReady().then(() => {
       return { ok: false, error: String(e?.message || e) };
     }
   });
-  ipcMain.handle('plugins:updateFrom', (_e, srcPath: string) => installPluginFromFolder(srcPath, true));
-  ipcMain.handle('plugins:installFromManifestUrl', (_e, url: string, expectedId?: string, allowReplace?: boolean) =>
+  handleTrusted('plugins:updateFrom', (_e, srcPath: string) => installPluginFromFolder(srcPath, true));
+  handleTrusted('plugins:installFromManifestUrl', (_e, url: string, expectedId?: string, allowReplace?: boolean) =>
     installPluginFromManifestUrl(url, expectedId, !!allowReplace),
   );
-  ipcMain.handle('plugins:installBundledExample', (_e, name: string, allowReplace?: boolean) => installBundledExample(name, !!allowReplace));
-  ipcMain.handle('plugins:fetchCatalogIndex', async (_e, url: string) => {
+  handleTrusted('plugins:installBundledExample', (_e, name: string, allowReplace?: boolean) => installBundledExample(name, !!allowReplace));
+  handleTrusted('plugins:fetchCatalogIndex', async (_e, url: string) => {
     const fetched = await fetchTextCapped(url);
     if (!fetched.ok) return { ok: false, error: fetched.error || 'Не удалось загрузить индекс каталога' };
     try {
@@ -925,7 +956,7 @@ app.whenReady().then(() => {
       return { ok: false, error: 'Индекс каталога — невалидный JSON' };
     }
   });
-  ipcMain.handle('plugins:openExternal', async (_e, url: string) => {
+  handleTrusted('plugins:openExternal', async (_e, url: string) => {
     try {
       const u = new URL(String(url || ''));
       if (u.protocol !== 'https:') return false;
@@ -936,17 +967,17 @@ app.whenReady().then(() => {
     }
   });
 
-  ipcMain.handle('fs:pickProject', async () => {
+  handleTrusted('fs:pickProject', async () => {
     const res = await dialog.showOpenDialog({ properties: ['openDirectory'] });
     if (res.canceled || !res.filePaths.length) return null;
     currentProjectRoot = path.resolve(res.filePaths[0]);
     return { root: currentProjectRoot, files: scanProjectTree(currentProjectRoot) };
   });
-  ipcMain.handle('fs:listProject', () => {
+  handleTrusted('fs:listProject', () => {
     if (!currentProjectRoot) return null;
     return { root: currentProjectRoot, files: scanProjectTree(currentProjectRoot) };
   });
-  ipcMain.handle('fs:readFile', (_e, rel: string) => {
+  handleTrusted('fs:readFile', (_e, rel: string) => {
     try {
       if (!currentProjectRoot) throw new Error('Папка проекта не открыта');
       const abs = resolveInsideRoot(currentProjectRoot, rel);
@@ -958,7 +989,7 @@ app.whenReady().then(() => {
       return { ok: false, error: String(e?.message || e) };
     }
   });
-  ipcMain.handle('fs:writeFile', (_e, rel: string, content: string, opts?: { backup?: boolean }) => {
+  handleTrusted('fs:writeFile', (_e, rel: string, content: string, opts?: { backup?: boolean }) => {
     try {
       if (!currentProjectRoot) throw new Error('Папка проекта не открыта');
       if (typeof content !== 'string' || content.length > 1024 * 1024) throw new Error('Содержимое слишком большое');
@@ -983,18 +1014,18 @@ app.whenReady().then(() => {
       return { ok: false, error: String(e?.message || e) };
     }
   });
-  ipcMain.handle('fs:runFile', (_e, rel: string, input: string) => runProjectFile(rel, String(input || '')));
-  ipcMain.handle('fs:compileSource', (_e, rel: string, content: string) => compileSourceFile(rel, String(content || '')));
-  ipcMain.handle('fs:compileFiles', (_e, files: { path: string; content: string }[], primaryRel: string) =>
+  handleTrusted('fs:runFile', (_e, rel: string, input: string) => runProjectFile(rel, String(input || '')));
+  handleTrusted('fs:compileSource', (_e, rel: string, content: string) => compileSourceFile(rel, String(content || '')));
+  handleTrusted('fs:compileFiles', (_e, files: { path: string; content: string }[], primaryRel: string) =>
     compileFilesSource(Array.isArray(files) ? files : [], String(primaryRel || '')));
-  ipcMain.handle('fs:runSource', (_e, rel: string, content: string, input: string) => runSourceFile(rel, String(content || ''), String(input || '')));
-  ipcMain.handle('fs:runTests', () => runProjectTests());
-  ipcMain.handle('fs:gitStatus', () => gitStatusEntries());
-  ipcMain.handle('fs:gitBranch', async () => {
+  handleTrusted('fs:runSource', (_e, rel: string, content: string, input: string) => runSourceFile(rel, String(content || ''), String(input || '')));
+  handleTrusted('fs:runTests', () => runProjectTests());
+  handleTrusted('fs:gitStatus', () => gitStatusEntries());
+  handleTrusted('fs:gitBranch', async () => {
     const r = await gitRun(['rev-parse', '--abbrev-ref', 'HEAD']);
     return { branch: r.code === 0 ? r.stdout.trim() || null : null };
   });
-  ipcMain.handle('fs:gitDiff', async (_e, rel?: string) => {
+  handleTrusted('fs:gitDiff', async (_e, rel?: string) => {
     const args = ['diff', '--no-color'];
     if (rel) args.push('--', String(rel));
     const r = await gitRun(args);
@@ -1002,7 +1033,7 @@ app.whenReady().then(() => {
     const output = [r.stdout, staged?.stdout || ''].filter(Boolean).join('\n').slice(0, 60000);
     return { ok: r.code === 0, output, error: r.code !== 0 ? (r.stderr || 'git diff не выполнен ИЛИ не git-репозиторий') : undefined };
   });
-  ipcMain.handle('fs:gitCommit', async (_e, message: string) => {
+  handleTrusted('fs:gitCommit', async (_e, message: string) => {
     const msg = String(message || '').trim();
     if (!msg) return { ok: false, output: '', error: 'Пустое сообщение коммита' };
     const add = await gitRun(['add', '-A']);
@@ -1010,11 +1041,11 @@ app.whenReady().then(() => {
     const commit = await gitRun(['commit', '-m', msg]);
     return { ok: commit.code === 0, output: (commit.stdout + (commit.stderr ? '\n' + commit.stderr : '')).trim(), error: commit.code !== 0 ? undefined : undefined };
   });
-  ipcMain.handle('fs:searchProject', (_e, query: string) => {
+  handleTrusted('fs:searchProject', (_e, query: string) => {
     try { return { ok: true, results: searchProjectFiles(String(query || '')) }; }
     catch (e: any) { return { ok: false, results: [], error: String(e?.message || e) }; }
   });
-  ipcMain.handle('fs:rollback', (_e, rel: string, backupRel: string) => {
+  handleTrusted('fs:rollback', (_e, rel: string, backupRel: string) => {
     try {
       if (!currentProjectRoot) throw new Error('Папка проекта не открыта');
       const dest = resolveInsideRoot(currentProjectRoot, rel);
@@ -1031,7 +1062,7 @@ app.whenReady().then(() => {
     }
   });
 
-  ipcMain.handle('update:check', async (_e, opts?: { allowPrerelease?: boolean }) => {
+  handleTrusted('update:check', async (_e, opts?: { allowPrerelease?: boolean }) => {
     updateManuallyRequested = true;
     if (!app.isPackaged) {
       // Dev: обновление доступно, только если версия на диске новее запущенной.
@@ -1061,7 +1092,7 @@ app.whenReady().then(() => {
     }
     return updateState;
   });
-  ipcMain.handle('update:download', async () => {
+  handleTrusted('update:download', async () => {
     updateManuallyRequested = true;
     if (!app.isPackaged) return updateState;
     setUpdateState({ status: 'downloading', progress: 0 });
@@ -1072,12 +1103,12 @@ app.whenReady().then(() => {
     }
     return updateState;
   });
-  ipcMain.handle('update:install', () => {
+  handleTrusted('update:install', () => {
     if (!app.isPackaged) return false;
     try { autoUpdater.quitAndInstall(); return true; } catch { return false; }
   });
-  ipcMain.handle('update:runDevScript', () => { updateManuallyRequested = true; return runDevUpdateScript(); });
-  ipcMain.handle('update:getState', () => updateState);
+  handleTrusted('update:runDevScript', () => { updateManuallyRequested = true; return runDevUpdateScript(); });
+  handleTrusted('update:getState', () => updateState);
 
   // Телефон: сервер работает только когда включён плагин phone-link (см. setEnabled из рендера).
   const broadcastPhoneChanged = () => {
@@ -1095,12 +1126,12 @@ app.whenReady().then(() => {
     },
     broadcastChanged: broadcastPhoneChanged,
   });
-  ipcMain.handle('phone:getStatus', () => getPhoneStatus());
-  ipcMain.handle('phone:setEnabled', (_e, enabled: boolean) => setPhoneEnabled(!!enabled));
-  ipcMain.handle('phone:setInterval', (_e, hours: number) => setPhoneInterval(Number(hours)));
-  ipcMain.handle('phone:rotateCode', () => rotatePhoneCodeNow());
-  ipcMain.handle('phone:revokeDevice', (_e, id: string) => revokePhoneDevice(String(id || '')));
-  ipcMain.handle('phone:revokeAll', () => revokeAllPhoneDevices());
+  handleTrusted('phone:getStatus', () => getPhoneStatus());
+  handleTrusted('phone:setEnabled', (_e, enabled: boolean) => setPhoneEnabled(!!enabled));
+  handleTrusted('phone:setInterval', (_e, hours: number) => setPhoneInterval(Number(hours)));
+  handleTrusted('phone:rotateCode', () => rotatePhoneCodeNow());
+  handleTrusted('phone:revokeDevice', (_e, id: string) => revokePhoneDevice(String(id || '')));
+  handleTrusted('phone:revokeAll', () => revokeAllPhoneDevices());
 
   initAutoUpdater();
 

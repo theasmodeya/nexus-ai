@@ -683,7 +683,7 @@ export default function AgentView(props: {
           <div ref={endRef} />
         </div>
 
-        <div className="agent-composer">
+        <div className={`agent-composer ${busy ? 'composer-generating' : ''}`}>
           {!!attachments?.length && (
             <div className="composer-attachments">
               {attachments.map((a) => (
