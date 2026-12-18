@@ -1493,15 +1493,16 @@ option:checked { background-color: #4f46e5; color: #ffffff; }
   margin-top: 10px;
   padding: 10px 16px;
   border-radius: 18px;
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02));
-  backdrop-filter: blur(14px) saturate(1.6);
-  -webkit-backdrop-filter: blur(14px) saturate(1.6);
-  border: 1px solid var(--border);
-  box-shadow: 0 18px 44px rgba(2, 6, 30, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.008));
+  backdrop-filter: blur(10px) saturate(1.35);
+  -webkit-backdrop-filter: blur(10px) saturate(1.35);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow: 0 10px 28px rgba(2, 6, 30, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 [data-theme="light"] .chat-topbar {
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.20));
-  box-shadow: 0 18px 44px rgba(59, 7, 100, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.08));
+  border-color: rgba(99, 102, 241, 0.18);
+  box-shadow: 0 10px 28px rgba(59, 7, 100, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 .chat-topbar *,
 .chat-topbar .chip:hover,
@@ -1587,3 +1588,81 @@ option:checked { background-color: #4f46e5; color: #ffffff; }
 .statusbar-ctx-bar { width: 64px; height: 5px; border-radius: 999px; background: var(--bg-panel-2); overflow: hidden; display: inline-block; }
 .statusbar-ctx-bar > span { display: block; height: 100%; border-radius: 999px; transition: width 0.4s ease; }
 .agent-composer.composer-generating { border-top-color: rgba(232, 121, 249, 0.55); }
+
+/* ================= Фикс композера и плашки чата (v0.5.1) =================
+   textarea обязана сжиматься (min-width: 0), кнопки — фиксированные кружки,
+   не сжимаются и не получают градиент кнопки отправки; топбар делится на
+   левую/подсказку/правую группы и аккуратно переносится на узкой ширине. */
+.composer-row { align-items: flex-end; }
+.composer-row > textarea {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+  overflow-wrap: anywhere;
+}
+.composer-row > .send-btn,
+.composer-actions > .send-btn,
+.composer-actions {
+  flex: 0 0 auto;
+}
+.composer-row > .send-btn,
+.composer-actions > .send-btn {
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  padding: 0;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.send-btn.ghost-btn {
+  background: rgba(255, 255, 255, 0.06) !important;
+  background-image: none !important;
+  animation: none !important;
+  box-shadow: none !important;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+[data-theme="light"] .send-btn.ghost-btn { background: rgba(255, 255, 255, 0.45) !important; }
+.send-btn.ghost-btn:hover { color: var(--text); border-color: color-mix(in srgb, var(--accent, #7c8cff) 55%, var(--border)); }
+.send-btn.ghost-btn.listening {
+  background: #7a2e2e !important;
+  border-color: #9c4040;
+  color: #fff;
+}
+.send-btn:disabled {
+  background: #2f374a !important;
+  background-image: none !important;
+  animation: none !important;
+  box-shadow: none !important;
+  opacity: 0.55;
+}
+.chat-topbar-left,
+.chat-topbar-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.chat-topbar-right { margin-left: auto; justify-content: flex-end; }
+.chat-topbar-hint {
+  flex: 1 1 180px;
+  min-width: 120px;
+  margin-top: 0;
+  overflow-wrap: anywhere;
+}
+.chat-topbar .compare-second-label { flex-wrap: wrap; }
+@media (max-width: 1150px) {
+  .chat-topbar { padding: 8px 12px; gap: 8px; }
+  .chat-topbar-hint { flex-basis: 100%; order: 3; font-size: 11px; }
+  .chat-topbar-right { margin-left: 0; }
+  .compare-second-select { min-width: 150px; }
+  .effort-select { min-width: 96px; }
+  .status-pill { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media (max-width: 760px) {
+  .composer-wrap { padding: 8px 12px 14px; }
+  .composer { padding: 8px 10px; }
+  .composer-row > .send-btn,
+  .composer-actions > .send-btn { width: 34px; height: 34px; min-width: 34px; }
+}

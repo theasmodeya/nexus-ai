@@ -351,23 +351,25 @@ export default function ChatView(props: {
   return (
     <div className="chat-layout">
       <div className="chat-topbar">
-        <button className={`chip compare-toggle ${hasCompare ? 'active' : ''}`} onClick={() => onToggleCompare?.(!hasCompare)} title="Сравнить две модели бок о бок">
-          ⚖ A/B сравнение
-        </button>
-        {hasCompare && (
-          <label className="compare-second-label">
-            Модель B:
-            <select className="model-select compare-second-select" value={compareSecondKey} onChange={(e) => onCompareSecondChange?.(e.target.value)}>
-              {(modelOptions || []).map((o) => (
-                <option key={o.key} value={o.key}>{o.label}</option>
-              ))}
-            </select>
-          </label>
-        )}
-        <span className="small-muted" style={{ marginTop: 0 }}>
+        <span className="chat-topbar-left">
+          <button type="button" className={`chip compare-toggle ${hasCompare ? 'active' : ''}`} onClick={() => onToggleCompare?.(!hasCompare)} title="Сравнить две модели бок о бок">
+            ⚖ A/B сравнение
+          </button>
+          {hasCompare && (
+            <label className="compare-second-label">
+              Модель B:
+              <select className="model-select compare-second-select" value={compareSecondKey} onChange={(e) => onCompareSecondChange?.(e.target.value)}>
+                {(modelOptions || []).map((o) => (
+                  <option key={o.key} value={o.key}>{o.label}</option>
+                ))}
+              </select>
+            </label>
+          )}
+        </span>
+        <span className="chat-topbar-hint small-muted">
           {hasCompare ? 'Один вопрос — две модели параллельно (A — выбранная сверху)' : 'Вставь картинку Ctrl+V или прикрепи 📎'}
         </span>
-        <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <span className="chat-topbar-right">
           <label className="compare-second-label" title="Напряжение нейросети: глубина рассуждения перед ответом (поддерживается не всеми моделями)">
             🧠 Напряжение:
             <select
@@ -524,8 +526,8 @@ export default function ChatView(props: {
           )}
           <div className="composer-row">
             <input ref={fileRef} type="file" accept="image/*,.txt,.log,.md,.json,.yaml,.yml,.csv" multiple hidden onChange={(e) => { void addFiles(e.target.files); e.target.value = ''; }} />
-            <button className="send-btn ghost-btn" title="Прикрепить картинку" onClick={() => fileRef.current?.click()}>📎</button>
-            <button className={`send-btn ghost-btn ${listening ? 'listening' : ''}`} title={listening ? 'Остановить запись' : 'Голосовой ввод'} onClick={toggleVoice}>🎤</button>
+            <button type="button" className="send-btn ghost-btn" title="Прикрепить картинку" onClick={() => fileRef.current?.click()}>📎</button>
+            <button type="button" className={`send-btn ghost-btn ${listening ? 'listening' : ''}`} title={listening ? 'Остановить запись' : 'Голосовой ввод'} onClick={toggleVoice}>🎤</button>
             <textarea
               ref={taRef}
               value={input}
@@ -537,9 +539,9 @@ export default function ChatView(props: {
             />
             <div className="composer-actions">
               {isGenerating ? (
-                <button className="send-btn stop" onClick={onStop} title="Остановить">■</button>
+                <button type="button" className="send-btn stop" onClick={onStop} title="Остановить">■</button>
               ) : (
-                <button className="send-btn" onClick={onSend} disabled={!input.trim() && !(attachments?.length)} title="Отправить">➤</button>
+                <button type="button" className="send-btn" onClick={onSend} disabled={!input.trim() && !(attachments?.length)} title="Отправить">➤</button>
               )}
             </div>
           </div>
