@@ -129,6 +129,8 @@ export default function ChatView(props: {
   onEditAndResend?: (id: string, text: string) => void;
   onRegenerate?: (id: string) => void;
   onOpenSettings: () => void;
+  currentModelKey?: string;
+  onModelChange?: (key: string) => void;
 }) {
   const {
     session, input, setInput, onSend, isGenerating, onStop, noKey, providerName, pluginCommands,
@@ -147,6 +149,16 @@ export default function ChatView(props: {
   const recognitionRef = useRef<any>(null);
   const [listening, setListening] = useState(false);
   const [voiceError, setVoiceError] = useState('');
+  const [composerFocused, setComposerFocused] = useState(false);
+  const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
+  const [findOpen, setFindOpen] = useState(false);
+  const [findQuery, setFindQuery] = useState('');
+  const [findCount, setFindCount] = useState(0);
+  const [findIndex, setFindIndex] = useState(0);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [justDone, setJustDone] = useState(false);
+  const findInputRef = useRef<HTMLInputElement | null>(null);
+  const findRangesRef = useRef<Range[]>([]);
   const voiceBaseRef = useRef('');
 
   // Фазы глаза: читает (пока идёт чтение) -> пишет (стрим) -> done (короткое моргание).
@@ -217,6 +229,132 @@ export default function ChatView(props: {
     setShowScrollDown(false);
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
   }
+
+  // Короткое сяйво композера после завершения генерации (п.12)
+  const prevGeneratingRef = useRef(false);
+  useEffect(() => {
+    if (prevGeneratingRef.current && !isGenerating) {
+      setJustDone(true);
+      const t = setTimeout(() => setJustDone(false), 1250);
+      return () => clearTimeout(t);
+    }
+    prevGeneratingRef.current = isGenerating;
+    return undefined;
+  }, [isGenerating]);
+
+  // Поиск по чату Ctrl+F (п.5): подсветка через CSS Highlight API, навигация Enter/Shift+Enter
+  function collectFindRanges(query: string): Range[] {
+    const root = messagesRef.current;
+    if (!root || !query.trim()) return [];
+    const q = query.trim().toLowerCase();
+    const ranges: Range[] = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let node: Node | null;
+    while ((node = walker.nextNode())) {
+      const text = node.nodeValue || '';
+      const lower = text.toLowerCase();
+      let from = 0;
+      let idx = lower.indexOf(q, from);
+      while (idx >= 0) {
+        const r = document.createRange();
+        r.setStart(node, idx);
+        r.setEnd(node, idx + q.length);
+        ranges.push(r);
+        from = idx + Math.max(1, q.length);
+        idx = lower.indexOf(q, from);
+      }
+    }
+    return ranges;
+  }
+
+  function gotoFindMatch(idx: number, ranges: Range[] = findRangesRef.current) {
+    if (!ranges.length) { setFindCount(0); setFindIndex(0); return; }
+    const wrapped = ((idx % ranges.length) + ranges.length) % ranges.length;
+    setFindIndex(wrapped);
+    setFindCount(ranges.length);
+    try {
+      const w: any = window as any;
+      if (w.CSS?.highlights && typeof w.Highlight === 'function') {
+        w.CSS.highlights.set('chat-find', new w.Highlight(...ranges));
+        w.CSS.highlights.set('chat-find-current', new w.Highlight(ranges[wrapped]));
+      }
+    } catch {}
+    const el = ranges[wrapped].startContainer.parentElement;
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  function runFind(query: string, startAt = 0) {
+    try {
+      const w: any = window as any;
+      w.CSS?.highlights?.delete?.('chat-find');
+      w.CSS?.highlights?.delete?.('chat-find-current');
+    } catch {}
+    const ranges = collectFindRanges(query);
+    findRangesRef.current = ranges;
+    if (!ranges.length) { setFindCount(0); setFindIndex(0); return; }
+    gotoFindMatch(startAt, ranges);
+  }
+
+  function closeFind() {
+    setFindOpen(false);
+    setFindQuery('');
+    findRangesRef.current = [];
+    try {
+      const w: any = window as any;
+      w.CSS?.highlights?.delete?.('chat-find');
+      w.CSS?.highlights?.delete?.('chat-find-current');
+    } catch {}
+  }
+
+  // Ctrl+F в чате + Esc закрывает lightbox/поиск/picker
+  useEffect(() => {
+    function onDocKey(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        setFindOpen(true);
+        setTimeout(() => findInputRef.current?.focus(), 30);
+        return;
+      }
+      if (e.key === 'Escape') {
+        if (lightboxSrc) setLightboxSrc(null);
+        else if (findOpen) closeFind();
+        else if (pickerOpen) setPickerOpen(false);
+      }
+    }
+    document.addEventListener('keydown', onDocKey);
+    return () => document.removeEventListener('keydown', onDocKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lightboxSrc, findOpen, pickerOpen]);
+
+  // Подсветка поиска не слетает от новых токенов: пересобираем совпадения при изменении ленты
+  useEffect(() => {
+    if (findOpen && findQuery.trim()) runFind(findQuery, findIndex);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.messages.length, lastMessageContent]);
+
+  // Избранное/недавние модели для picker (п.7), хранятся локально
+  function loadModelKeys(storageKey: string): string[] {
+    try { const v = JSON.parse(localStorage.getItem(storageKey) || '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch { return []; }
+  }
+  const [favModels, setFavModels] = useState<string[]>(() => loadModelKeys('nexus-fav-models'));
+  const [recentModels, setRecentModels] = useState<string[]>(() => loadModelKeys('nexus-recent-models'));
+  function toggleFavModel(key: string) {
+    setFavModels((prev) => {
+      const next = prev.includes(key) ? prev.filter((k) => k !== key) : [key, ...prev];
+      try { localStorage.setItem('nexus-fav-models', JSON.stringify(next)); } catch {}
+      return next;
+    });
+  }
+  function pickModel(key: string) {
+    props.onModelChange?.(key);
+    setRecentModels((prev) => {
+      const next = [key, ...prev.filter((k) => k !== key)].slice(0, 6);
+      try { localStorage.setItem('nexus-recent-models', JSON.stringify(next)); } catch {}
+      return next;
+    });
+    setPickerOpen(false);
+  }
+  const currentModelLabel = (modelOptions || []).find((o) => o.key === props.currentModelKey)?.label || 'Модель не выбрана';
 
   function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -311,12 +449,12 @@ export default function ChatView(props: {
     try { recognitionRef.current?.stop(); } catch {}
   }, []);
 
-  const suggestions: { title: string; prompt: string }[] = [
-    ...(pluginCommands || []).map((c) => ({ title: c.title, prompt: c.prompt })),
-    { title: 'Объясни код простыми словами', prompt: 'Объясни код простыми словами' },
-    { title: 'Напиши калькулятор на C++', prompt: 'Напиши калькулятор на C++' },
-    { title: 'Как работает async/await?', prompt: 'Как работает async/await?' },
-    { title: 'Сделай пример на C#', prompt: 'Сделай пример на C#' },
+  const suggestions: { title: string; prompt: string; icon: string }[] = [
+    ...(pluginCommands || []).slice(0, 4).map((c) => ({ title: c.title, prompt: c.prompt, icon: '✨' })),
+    { title: 'Объясни код простыми словами', prompt: 'Объясни код простыми словами', icon: '💡' },
+    { title: 'Напиши калькулятор на C++', prompt: 'Напиши калькулятор на C++', icon: '🧮' },
+    { title: 'Как работает async/await?', prompt: 'Как работает async/await?', icon: '⏳' },
+    { title: 'Сделай пример на C#', prompt: 'Сделай пример на C#', icon: '🟣' },
   ];
 
   const hasCompare = !!compareOn;
@@ -394,6 +532,32 @@ export default function ChatView(props: {
         <div className="small-muted" style={{ padding: '0 24px 2px', maxWidth: 1100, margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>{chatModelStatusMessage}</div>
       )}
 
+      {findOpen && (
+        <div className="chat-find-bar">
+          <span>🔎</span>
+          <input
+            ref={findInputRef}
+            value={findQuery}
+            placeholder="Поиск по чату…"
+            onChange={(e) => { setFindQuery(e.target.value); runFind(e.target.value, 0); }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') { e.preventDefault(); gotoFindMatch(e.shiftKey ? findIndex - 1 : findIndex + 1); }
+              if (e.key === 'Escape') closeFind();
+            }}
+          />
+          <span className="small-muted">{findQuery ? (findCount ? `${findIndex + 1}/${findCount}` : '0/0') : ''}</span>
+          <button type="button" className="pane-btn" title="Предыдущее совпадение" onClick={() => gotoFindMatch(findIndex - 1)}>↑</button>
+          <button type="button" className="pane-btn" title="Следующее совпадение" onClick={() => gotoFindMatch(findIndex + 1)}>↓</button>
+          <button type="button" className="pane-btn" title="Закрыть (Esc)" onClick={closeFind}>✕</button>
+        </div>
+      )}
+      {chatAutoPicking && (
+        <div style={{ padding: '0 24px' }} aria-label="Загрузка моделей">
+          <div className="skeleton-line" style={{ width: '45%' }} />
+          <div className="skeleton-line" style={{ width: '70%' }} />
+        </div>
+      )}
+
       {!hasCompare && (
         <div className={`persistent-eye-top ${(props.session?.messages?.length || 0) > 0 ? 'eye-pos-chat' : 'eye-pos-empty'}`}>
           <EyeIndicator phase={persistentPhase} progress={persistentProgress} accentColor={props.accentColor} theme={props.theme} />
@@ -440,7 +604,7 @@ export default function ChatView(props: {
               )}
               <div className="suggestion-chips">
                 {suggestions.map((s) => (
-                  <button key={s.title + s.prompt} className="chip" onClick={() => { setInput(s.prompt); taRef.current?.focus(); }}>{s.title}</button>
+                  <button key={s.title + s.prompt} className="chip" onClick={() => { setInput(s.prompt); taRef.current?.focus(); }}><span className="suggestion-chip-icon">{s.icon}</span>{s.title}</button>
                 ))}
               </div>
             </div>
@@ -454,7 +618,7 @@ export default function ChatView(props: {
                       {!!m.attachments?.length && (
                         <div className="msg-attachments">
                           {m.attachments.map((a) => (
-                            <img key={a.id} src={a.dataUrl} alt={a.name} title={a.name} />
+                            <img key={a.id} src={a.dataUrl} alt={a.name} title={`${a.name} — клик для увеличения`} onClick={() => setLightboxSrc(a.dataUrl)} />
                           ))}
                         </div>
                       )}
@@ -511,12 +675,46 @@ export default function ChatView(props: {
       {showScrollDown && (
         <button className="scroll-down-btn" onClick={scrollBottomNow} title="Вниз к последнему сообщению">↓ Вниз</button>
       )}
-      <div className="composer-wrap">
-        <div className={`composer ${isGenerating ? 'composer-generating' : ''}`}>
+      <div className="composer-wrap" style={{ flexDirection: 'column', alignItems: 'center' }}>
+        {props.onModelChange && (
+          <div className="model-picker-wrap">
+            <button type="button" className="chip model-picker-btn" onClick={() => setPickerOpen((v) => !v)} title="Быстрый выбор модели: последние, избранное и все модели">
+              🤖 {currentModelLabel} ▾
+            </button>
+            {pickerOpen && (
+              <div className="model-picker-pop">
+                {(() => {
+                  const byKey = new Map((modelOptions || []).map((o) => [o.key, o]));
+                  const groups: { title: string; keys: string[] }[] = [
+                    { title: '⭐ Избранное', keys: favModels.filter((k) => byKey.has(k)) },
+                    { title: '🕐 Недавние', keys: recentModels.filter((k) => byKey.has(k)) },
+                    { title: 'Все модели', keys: (modelOptions || []).map((o) => o.key) },
+                  ];
+                  return groups.map((g) => g.keys.length ? (
+                    <div key={g.title}>
+                      <div className="model-picker-group">{g.title}</div>
+                      {g.keys.map((key) => {
+                        const o = byKey.get(key)!;
+                        return (
+                          <div key={g.title + key} className={`model-picker-item ${key === props.currentModelKey ? 'active' : ''}`} onClick={() => pickModel(key)}>
+                            <span>{o.label}</span>
+                            <button type="button" className={`model-picker-star ${favModels.includes(key) ? 'on' : ''}`} title="В избранное" onClick={(e) => { e.stopPropagation(); toggleFavModel(key); }}>★</button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : null);
+                })()}
+                {!(modelOptions || []).length && <div className="skeleton-card" />}
+              </div>
+            )}
+          </div>
+        )}
+        <div className={`composer ${isGenerating ? 'composer-generating' : ''} ${justDone ? 'composer-done' : ''}`}>
           <div className={`composer-attachments ${attachments?.length ? 'has-items' : ''}`} aria-hidden={!attachments?.length}>
             {(attachments || []).map((a) => (
               <span key={a.id} className="composer-att">
-                <img src={a.dataUrl} alt={a.name} />
+                <img src={a.dataUrl} alt={a.name} title={`${a.name} — клик для увеличения`} onClick={() => setLightboxSrc(a.dataUrl)} />
                 <span className="composer-att-name">{a.name}</span>
                 <button type="button" title="Убрать" onClick={() => onAttachmentsChange?.((attachments || []).filter((x) => x.id !== a.id))}>✕</button>
               </span>
@@ -531,6 +729,8 @@ export default function ChatView(props: {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={onKeyDown}
+              onFocus={() => setComposerFocused(true)}
+              onBlur={() => setComposerFocused(false)}
               onPaste={onPaste}
               placeholder={hasCompare ? 'Вопрос для сравнения двух моделей...' : 'Спроси что угодно... (картинку можно вставить Ctrl+V)'}
               rows={1}
@@ -544,12 +744,17 @@ export default function ChatView(props: {
             </div>
           </div>
           {voiceError && <div className="inline-note warn" style={{ padding: '0 4px' }}>🎤 {voiceError}</div>}
-          <div className="composer-hint">
-            <span>Enter — отправить, Shift+Enter — новая строка{listening ? ' · 🎤 слушаю…' : ''}</span>
+          <div className={`composer-hint ${composerFocused ? 'focused' : ''}`}>
+            <span>Enter — отправить · Shift+Enter — новая строка · Ctrl+K — команды · Ctrl+F — поиск по чату{listening ? ' · 🎤 слушаю…' : ''}</span>
             <span>{noKey ? 'Демо-режим (без ключа)' : providerName}</span>
           </div>
         </div>
       </div>
+      {lightboxSrc && (
+        <div className="lightbox-overlay" onClick={() => setLightboxSrc(null)} title="Клик — закрыть">
+          <img src={lightboxSrc} alt="Увеличенное изображение" />
+        </div>
+      )}
     </div>
   );
 }

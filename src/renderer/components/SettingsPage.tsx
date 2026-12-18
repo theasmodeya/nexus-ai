@@ -129,6 +129,13 @@ export default function SettingsPage(props: {
                   value={modelFilters[p.id] || ''}
                   onChange={(e) => setModelFilters((prev) => ({ ...prev, [p.id]: e.target.value }))}
                 />
+                {modelsStatus[p.id]?.loading && (
+                  <div aria-label="Загрузка моделей">
+                    <div className="skeleton-line" style={{ width: '82%' }} />
+                    <div className="skeleton-line" style={{ width: '64%' }} />
+                    <div className="skeleton-line" style={{ width: '74%' }} />
+                  </div>
+                )}
                 <div className="provider-models-list">
                   {p.models
                     .filter((m) => !(modelFilters[p.id] || '').trim() || m.toLowerCase().includes((modelFilters[p.id] || '').trim().toLowerCase()))

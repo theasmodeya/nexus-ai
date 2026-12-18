@@ -829,7 +829,10 @@ export default function App() {
           }));
         }
       }
-      if (isCurrent()) notifyDone('Nexus AI: ответ готов', `${settings.activeChatModel.provider}/${settings.activeChatModel.model}`);
+      if (isCurrent()) {
+        notifyDone('Nexus AI: ответ готов', `${settings.activeChatModel.provider}/${settings.activeChatModel.model}`);
+        pushToast('✅ Ответ готов — кликни, чтобы перейти к чату', 'ok');
+      }
     } catch (err: any) {
       // Гонка Stop: если пользователь уже запустил новый запрос, старый молча выходит,
       // не затирая чужой ответ и не гася индикатор нового запроса.
@@ -2310,6 +2313,11 @@ export default function App() {
               onEditAndResend={handleEditAndResend}
               onRegenerate={handleRegenerate}
               onOpenSettings={() => setPage('settings')}
+              currentModelKey={`${settings.activeChatModel.provider}::${settings.activeChatModel.model}`}
+              onModelChange={(key) => {
+                const [provider, model] = key.split('::');
+                if (provider && model) setActiveModel(provider as ProviderId, model);
+              }}
             />
           )}
           {page === 'main' && mode === 'agent' && (
@@ -2379,7 +2387,17 @@ export default function App() {
 
       <div className="toast-stack">
         {toasts.map((t) => (
-          <div key={t.id} className={`toast toast-${t.kind}`}>{t.text}</div>
+          <div
+            key={t.id}
+            className={`toast toast-${t.kind} ${t.text.includes('Ответ готов') ? 'clickable' : ''}`}
+            title={t.text.includes('Ответ готов') ? 'Перейти к чату' : undefined}
+            onClick={() => {
+              setToasts((prev) => prev.filter((x) => x.id !== t.id));
+              if (t.text.includes('Ответ готов')) { setPage('main'); setMode('chat'); }
+            }}
+          >
+            {t.text}
+          </div>
         ))}
       </div>
 

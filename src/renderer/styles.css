@@ -1790,3 +1790,108 @@ option:checked { background-color: #4f46e5; color: #ffffff; }
   border-top: none;
   box-shadow: none;
 }
+
+/* ================= v0.5.5: тонкий градиент композера, поиск, picker, skeleton, lightbox ================= */
+@keyframes nx-composer-frame {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+@keyframes nx-hello-shift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+@keyframes nx-skeleton-pulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+@keyframes nx-done-glow {
+  0% { box-shadow: 0 0 0 2px rgba(62, 207, 142, 0.75), 0 0 28px rgba(62, 207, 142, 0.45); }
+  100% { box-shadow: 0 4px 18px rgba(0,0,0,0.2); }
+}
+/* Тонкая градиентная рамка: 1px градиент через border-image-подложку + внутренний фон */
+.composer, .agent-composer {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--bg-panel, #181d28), var(--bg-panel, #181d28)) padding-box,
+    linear-gradient(135deg, rgba(34,211,238,.55), rgba(129,140,248,.45), rgba(232,121,249,.55), rgba(62,207,142,.4)) border-box;
+}
+[data-theme="light"] .composer, [data-theme="light"] .agent-composer {
+  background:
+    linear-gradient(#ffffff, #ffffff) padding-box,
+    linear-gradient(135deg, rgba(34,211,238,.6), rgba(129,140,248,.5), rgba(232,121,249,.55)) border-box;
+}
+/* Во время генерации градиент бежит по рамке синхронно с «оком» */
+.composer.composer-generating, .agent-composer.composer-generating {
+  border: 1px solid transparent !important;
+  background:
+    linear-gradient(var(--bg-panel, #181d28), var(--bg-panel, #181d28)) padding-box,
+    linear-gradient(90deg, #22d3ee, #818cf8, #e879f9, #22d3ee) border-box;
+  background-size: 100% 100%, 220% 100%;
+  animation: nx-composer-frame 2.2s linear infinite, nx-composer-glow 1.9s ease-in-out infinite;
+}
+.composer-done { animation: nx-done-glow 1.2s ease-out both !important; }
+/* Плавная смена темы */
+body, .app-shell, .content, .sidebar, .statusbar, .chat-messages, .composer, .agent-composer, .topbar {
+  transition: background-color 0.45s ease, color 0.45s ease, border-color 0.45s ease;
+}
+/* Анимированный градиент приветствия + карточки-подсказки с иконками */
+.chat-empty .hello {
+  background: linear-gradient(90deg, #22d3ee, #818cf8, #e879f9, #f2c94c, #22d3ee);
+  background-size: 220% 100%;
+  -webkit-background-clip: text; background-clip: text;
+  animation: nx-hello-shift 7s ease-in-out infinite, nx-fade-up 0.4s ease both;
+}
+.suggestion-chips .chip { transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease; }
+.suggestion-chips .chip:hover { transform: translateY(-3px); box-shadow: 0 10px 22px rgba(2,6,30,.35); }
+.suggestion-chip-icon { margin-right: 7px; }
+/* Подсказки шорткатов: плавно проявляются при фокусе композера */
+.composer-hint { opacity: 0.45; transition: opacity 0.3s ease; }
+.composer-hint.focused { opacity: 1; }
+/* Ctrl+F поиск по чату */
+.chat-find-bar {
+  position: absolute; top: 8px; right: 20px; z-index: 60;
+  display: flex; align-items: center; gap: 6px;
+  background: var(--nx-glass, var(--bg-panel)); backdrop-filter: blur(14px) saturate(1.4);
+  border: 1px solid var(--border); border-radius: 999px; padding: 6px 10px;
+  box-shadow: var(--nx-shadow-soft, 0 10px 30px rgba(0,0,0,.35));
+  animation: nx-pop-in 0.16s ease both;
+}
+.chat-find-bar input { background: transparent; border: none; outline: none; color: var(--text); width: 170px; font-size: 13px; }
+.chat-find-bar::highlight(chat-find) { background: rgba(242,201,76,.45); color: inherit; }
+.chat-find-bar::highlight(chat-find-current) { background: #f2a03d; color: #111; }
+::highlight(chat-find) { background: rgba(242,201,76,.45); }
+::highlight(chat-find-current) { background: #f2a03d; color: #111; }
+/* Lightbox */
+.lightbox-overlay {
+  position: fixed; inset: 0; z-index: 200; background: rgba(3,5,12,.86);
+  backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center;
+  animation: nx-fade-up 0.18s ease both; cursor: zoom-out;
+}
+.lightbox-overlay img { max-width: 92vw; max-height: 90vh; border-radius: 14px; box-shadow: 0 24px 70px rgba(0,0,0,.6); animation: nx-pop-in 0.2s ease both; }
+.msg-attachments img, .composer-att img { cursor: zoom-in; }
+/* Skeleton-заглушки */
+.skeleton-card, .skeleton-line {
+  border-radius: 12px; background: linear-gradient(100deg, var(--bg-panel-2) 40%, var(--border) 50%, var(--bg-panel-2) 60%);
+  background-size: 200% 100%; animation: nx-skeleton-pulse 1.3s ease-in-out infinite, nx-composer-frame 2.4s linear infinite;
+}
+.skeleton-line { height: 14px; margin: 8px 0; }
+.skeleton-card { height: 64px; margin: 10px 0; }
+/* Picker модели над композером */
+.model-picker-wrap { position: relative; width: 100%; max-width: 860px; margin: 0 auto 8px; display: flex; }
+.model-picker-btn { animation: nx-fade-up 0.2s ease both; }
+.model-picker-pop {
+  position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 80; width: min(420px, 92vw);
+  max-height: 340px; overflow-y: auto; border-radius: 16px; padding: 8px;
+  background: var(--nx-glass, var(--bg-panel)); backdrop-filter: blur(18px) saturate(1.5);
+  border: 1px solid var(--border); box-shadow: 0 18px 50px rgba(0,0,0,.45);
+  animation: nx-pop-in 0.16s ease both;
+}
+.model-picker-group { font-size: 11px; font-weight: 700; color: var(--text-muted); padding: 8px 8px 4px; text-transform: uppercase; letter-spacing: .04em; }
+.model-picker-item { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: transparent; border: none; color: var(--text); padding: 7px 8px; border-radius: 10px; cursor: pointer; font-size: 13px; }
+.model-picker-item:hover { background: rgba(255,255,255,.07); }
+.model-picker-item.active { outline: 1px solid color-mix(in srgb, var(--accent, #818cf8) 60%, transparent); }
+.model-picker-star { margin-left: auto; opacity: .55; background: none; border: none; color: inherit; cursor: pointer; }
+.model-picker-star.on { opacity: 1; color: #f2c94c; }
+/* Кликабельный toast после ответа */
+.toast.clickable { cursor: pointer; }
+.toast.clickable:hover { outline: 1px solid var(--accent, #818cf8); }
+@media (prefers-reduced-motion: reduce) {
+  .composer.composer-generating, .chat-empty .hello, .skeleton-card, .skeleton-line { animation: none !important; }
+}
