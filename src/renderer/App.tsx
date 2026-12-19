@@ -2086,6 +2086,7 @@ export default function App() {
             </button>
           </div>
         </div>
+        <div id="nexus-topbar-chat-slot" className="topbar-chat-slot" />
         <div className="topbar-right">
           <button className={`icon-btn ${zenMode ? 'active' : ''}`} title="Zen-режим: скрыть панели" onClick={() => setZenMode((v) => !v)} style={{ fontSize: 11, fontWeight: 800 }}>ZEN</button>
           <button className={`icon-btn ${page === 'settings' ? 'active' : ''}`} title="Настройки" onClick={() => setPage(page === 'settings' ? 'main' : 'settings')}>⚙</button>

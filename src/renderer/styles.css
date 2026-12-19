@@ -2018,3 +2018,21 @@ body, .app-shell, .content, .sidebar, .statusbar, .chat-messages, .composer, .ag
   .code-view,
   .model-picker-pop { scroll-behavior: auto; }
 }
+
+/* ================= v0.5.19: плашка чата в верхней полосе (портал) ================= */
+.topbar-chat-slot {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
+}
+.topbar-chat-slot .chat-topbar {
+  margin-top: 0;
+  width: 100%;
+  max-width: 880px;
+}
+@media (max-width: 1150px) {
+  .topbar-chat-slot .chat-topbar { flex-wrap: wrap; justify-content: center; }
+}

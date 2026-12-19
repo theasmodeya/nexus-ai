@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
@@ -156,6 +157,11 @@ export default function ChatView(props: {
     const t = setTimeout(() => setVoiceError(''), 5000);
     return () => clearTimeout(t);
   }, [voiceError]);
+  // Плашка чата живёт в верхней полосе приложения (слот #nexus-topbar-chat-slot в App)
+  const [topbarSlot, setTopbarSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setTopbarSlot(document.getElementById('nexus-topbar-chat-slot'));
+  }, []);
   const [composerFocused, setComposerFocused] = useState(false);
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
   const [findOpen, setFindOpen] = useState(false);
@@ -506,8 +512,7 @@ export default function ChatView(props: {
     );
   }
 
-  return (
-    <div className="chat-layout">
+  const topbarContent = (
       <div className="chat-topbar">
         <span className="chat-topbar-left">
           <button type="button" className={`chip compare-toggle ${hasCompare ? 'active' : ''}`} onClick={() => onToggleCompare?.(!hasCompare)} title="Сравнить две модели бок о бок">
@@ -550,6 +555,11 @@ export default function ChatView(props: {
           </button>
         </span>
       </div>
+  );
+
+  return (
+    <div className="chat-layout">
+      {topbarSlot ? createPortal(topbarContent, topbarSlot) : topbarContent}
       {chatModelStatusMessage && (
         <div className="small-muted" style={{ padding: '0 24px 2px', maxWidth: 1100, margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>{chatModelStatusMessage}</div>
       )}
