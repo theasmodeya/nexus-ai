@@ -1979,3 +1979,27 @@ body, .app-shell, .content, .sidebar, .statusbar, .chat-messages, .composer, .ag
   box-shadow: var(--nx-shadow-soft); animation: nx-fade-up 0.2s ease both;
 }
 .agent-scroll-down-btn:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+
+/* ================= v0.5.14: плавное листание везде =================
+   CSS scroll-behavior покрывает клавиатуру (PageUp/PageDown, End/Home),
+   кнопки «↓ Вниз» и программную прокрутку; колесо мыши в лентах чата и
+   агента анимирует smoothScroll.ts (инерция вместо резких скачков). */
+.chat-messages,
+.agent-chat-messages,
+.conveyor-feed,
+.session-list,
+.terminal,
+.code-view,
+.model-picker-pop {
+  scroll-behavior: smooth;
+  overscroll-behavior: contain;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-messages,
+  .agent-chat-messages,
+  .conveyor-feed,
+  .session-list,
+  .terminal,
+  .code-view,
+  .model-picker-pop { scroll-behavior: auto; }
+}

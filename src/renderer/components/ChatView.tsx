@@ -7,6 +7,7 @@ import { Attachment, ChatSession, ReasoningEffort, TokenUsage } from '../types';
 import { MAX_ATTACHMENTS_PER_MESSAGE, filesToAttachments } from '../lib/attachments';
 import { REASONING_EFFORT_OPTIONS, normalizeReasoningEffort } from '../lib/reasoning';
 import EyeIndicator, { EyePhase } from './EyeIndicator';
+import { attachSmoothWheel } from '../lib/smoothScroll';
 
 export async function copyTextToClipboard(text: string): Promise<boolean> {
   try {
@@ -220,7 +221,7 @@ export default function ChatView(props: {
     if (!stickBottomRef.current) return;
     const isNewMessage = count !== prevMsgCountRef.current;
     prevMsgCountRef.current = count;
-    endRef.current?.scrollIntoView({ behavior: isNewMessage ? 'smooth' : 'auto' });
+    endRef.current?.scrollIntoView({ behavior: isNewMessage ? 'smooth' : 'instant' });
   }, [session?.messages.length, lastMessageContent, compareResults?.length]);
 
   function handleMessagesScroll() {
@@ -229,6 +230,13 @@ export default function ChatView(props: {
     stickBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 90;
     setShowScrollDown(!stickBottomRef.current);
   }
+
+  // Плавное листание колесом мыши по ленте чата
+  useEffect(() => {
+    const el = messagesRef.current;
+    if (!el) return;
+    return attachSmoothWheel(el);
+  }, []);
 
   function scrollBottomNow() {
     stickBottomRef.current = true;
