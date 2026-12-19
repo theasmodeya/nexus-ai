@@ -1507,6 +1507,7 @@ option:checked { background-color: #4f46e5; color: #ffffff; }
 .chat-topbar {
   position: relative;
   z-index: 20;
+  margin-top: -16px;
   padding: 10px 16px;
   border-radius: 18px;
   background: linear-gradient(145deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.008));
