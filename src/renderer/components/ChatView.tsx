@@ -524,9 +524,11 @@ export default function ChatView(props: {
             </label>
           )}
         </span>
-        <span className="chat-topbar-hint small-muted">
-          {hasCompare ? 'Один вопрос — две модели параллельно (A — выбранная сверху)' : 'Вставь картинку Ctrl+V или прикрепи 📎'}
-        </span>
+        {hasCompare && (
+          <span className="chat-topbar-hint small-muted">
+            Один вопрос — две модели параллельно (A — выбранная сверху)
+          </span>
+        )}
         <span className="chat-topbar-right">
           <label className="compare-second-label" title="Напряжение нейросети: глубина рассуждения перед ответом (поддерживается не всеми моделями)">
             🧠 Напряжение:
