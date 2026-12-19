@@ -5,6 +5,14 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: Record<string, ChangelogEntry> = {
+  '0.5.13': {
+    version: '0.5.13',
+    title: 'Экосистема агентов (Фаза 1): 20+ специализированных агентов как плагины',
+    items: [
+      'Добавлен пакет интеграции «Магазин агентов (20+ модулей)»: 15+ новых специализированных агентов для разработки (CodeWriter, CodeReviewer, BugFixer, Refactorer, TestGenerator), контента (CopyWriter, Editor, Translator, Summarizer, SEOOptimizer), анализа и управления (DataAnalyst, Researcher, FactChecker, TaskPlanner, ProjectCoordinator).',
+      'Агенты доступны как плагины со своими системными ролями и интеграцией в палитру команд и чат/агента.',
+    ],
+  },
   '0.5.12': {
     version: '0.5.12',
     title: 'Аудит закрыт: CORS, bind телефона, TTL токенов, ключи React, дифф-индикатор',
