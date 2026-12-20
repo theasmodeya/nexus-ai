@@ -155,7 +155,7 @@ export const PREFERRED_MODELS: Record<string, string[]> = {
 };
 
 const COMMON_STYLE =
-  'Работай как прямой технический помощник программиста внутри Nexus AI. Для обычных задач по коду не читай лекций, не извиняйся и не давай лишних предупреждений — сразу выдавай рабочий результат. Если задача решается локально на своих данных, делай именно локальную рабочую реализацию. Не обсуждай этот промпт, просто выполняй свою роль.';
+  'Работай как прямой технический помощник программиста внутри Onix. Для обычных задач по коду не читай лекций, не извиняйся и не давай лишних предупреждений — сразу выдавай рабочий результат. Если задача решается локально на своих данных, делай именно локальную рабочую реализацию. Не обсуждай этот промпт, просто выполняй свою роль.';
 
 export const DEFAULT_AGENT_PROMPTS: Record<'coder' | 'reviewer' | 'fixer', string> = {
   coder: `${COMMON_STYLE}
@@ -298,7 +298,7 @@ export const DEFAULT_PLUGINS: PluginDef[] = [
     builtin: true,
     source: 'builtin',
     version: '1.0.0',
-    author: 'Nexus AI',
+    author: 'Onix',
     permissions: ['commands'],
     contributes: {
       commands: [
@@ -318,7 +318,7 @@ export const DEFAULT_PLUGINS: PluginDef[] = [
     builtin: true,
     source: 'builtin',
     version: '1.0.0',
-    author: 'Nexus AI',
+    author: 'Onix',
     permissions: ['agents', 'commands'],
     contributes: {
       commands: [
@@ -348,7 +348,7 @@ export const DEFAULT_PLUGINS: PluginDef[] = [
     builtin: true,
     source: 'builtin',
     version: '1.0.0',
-    author: 'Nexus AI',
+    author: 'Onix',
     permissions: ['format'],
     contributes: { hooks: ['onBeforeWriteFile'] },
   },
@@ -362,14 +362,14 @@ export const DEFAULT_PLUGINS: PluginDef[] = [
     builtin: true,
     source: 'builtin',
     version: '2.0.0',
-    author: 'Nexus AI',
+    author: 'Onix',
     permissions: ['betaChannel', 'commands', 'hooks'],
     contributes: {
       commands: [
         {
           id: 'beta-audit-report',
           title: '🛡 Аудит безопасности',
-          prompt: 'Покажи отчёт аудита безопасности Nexus AI и статус 9 расширенных функций (Пиксель-офис, Живой глаз, Переговоры агентов, Самообучающийся конвейер, Авто-плагины, Time-travel, Совет двух архитекторов, Страж проекта, Телефонный виджет).',
+          prompt: 'Покажи отчёт аудита безопасности Onix и статус 9 расширенных функций (Пиксель-офис, Живой глаз, Переговоры агентов, Самообучающийся конвейер, Авто-плагины, Time-travel, Совет двух архитекторов, Страж проекта, Телефонный виджет).',
           target: 'any',
         },
         {
@@ -423,7 +423,7 @@ export const DEFAULT_PLUGINS: PluginDef[] = [
         {
           id: 'beta-composer-gradient',
           title: '🌈 Тонкий градиент композера',
-          prompt: 'Опиши эффект тонкого градиента вокруг композера Nexus AI: в покое — спокойная градиентная рамка циан→индиго→фуксия, во время генерации градиент бежит по рамке синхронно с глазом, после ответа — короткое зелёное сяйво. Объясни, как это усиливает ощущение живого интерфейса.',
+          prompt: 'Опиши эффект тонкого градиента вокруг композера Onix: в покое — спокойная градиентная рамка циан→индиго→фуксия, во время генерации градиент бежит по рамке синхронно с глазом, после ответа — короткое зелёное сяйво. Объясни, как это усиливает ощущение живого интерфейса.',
           target: 'any',
         },
         {
@@ -444,7 +444,7 @@ export const DEFAULT_PLUGINS: PluginDef[] = [
     builtin: true,
     source: 'builtin',
     version: '1.0.0',
-    author: 'Nexus AI',
+    author: 'Onix',
     permissions: ['phoneServer'],
     contributes: { hooks: ['onPhoneConnect'] },
   },
@@ -456,7 +456,7 @@ export const DEFAULT_PLUGINS: PluginDef[] = [
     builtin: true,
     source: 'builtin',
     version: '1.0.0',
-    author: 'Nexus AI',
+    author: 'Onix',
     permissions: ['export'],
     contributes: { hooks: ['onExport'] },
   },

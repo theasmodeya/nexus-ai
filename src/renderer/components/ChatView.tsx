@@ -443,7 +443,7 @@ export default function ChatView(props: {
         const code = String(ev?.error || '');
         setVoiceError(
           code === 'not-allowed' || code === 'service-not-allowed'
-            ? 'Микрофон запрещён: разреши доступ к микрофону для Nexus AI.'
+            ? 'Микрофон запрещён: разреши доступ к микрофону для Onix.'
             : code === 'audio-capture'
               ? 'Микрофон не найден.'
               : code === 'network'

@@ -60,14 +60,14 @@ export default function PluginsPage(props: {
 
   async function installCatalogEntry(entry: CatalogEntry, replace = false) {
     if (!window.nexus?.plugins) {
-      setMessage({ ok: false, text: 'Установка из каталога доступна только в desktop-версии Nexus AI.' });
+      setMessage({ ok: false, text: 'Установка из каталога доступна только в desktop-версии Onix.' });
       return;
     }
     const methodMissing = entry.bundledExample
       ? typeof window.nexus.plugins.installBundledExample !== 'function'
       : typeof window.nexus.plugins.installFromManifestUrl !== 'function';
     if (methodMissing) {
-      setMessage({ ok: false, text: 'Кнопка каталога не работает в запущенной версии: main-процесс ещё старый (renderer обновился по HMR, а Electron не перезапустился). Полностью перезапусти Nexus AI (dev: остановка и снова npm run dev) и попробуй ещё раз.' });
+      setMessage({ ok: false, text: 'Кнопка каталога не работает в запущенной версии: main-процесс ещё старый (renderer обновился по HMR, а Electron не перезапустился). Полностью перезапусти Onix (dev: остановка и снова npm run dev) и попробуй ещё раз.' });
       return;
     }
     if (!isCatalogInstallable(entry)) return;
@@ -97,8 +97,8 @@ export default function PluginsPage(props: {
     if (!url) return;
     if (!window.nexus?.plugins?.fetchCatalogIndex) {
       setMessage({ ok: false, text: window.nexus?.plugins
-        ? 'Загрузка индекса не работает в запущенной версии: main-процесс ещё старый. Полностью перезапусти Nexus AI (dev: npm run dev) и попробуй ещё раз.'
-        : 'Загрузка индекса каталога доступна только в desktop-версии Nexus AI.' });
+        ? 'Загрузка индекса не работает в запущенной версии: main-процесс ещё старый. Полностью перезапусти Onix (dev: npm run dev) и попробуй ещё раз.'
+        : 'Загрузка индекса каталога доступна только в desktop-версии Onix.' });
       return;
     }
     setCatalogLoading(true);
@@ -150,7 +150,7 @@ export default function PluginsPage(props: {
 
   async function runDiscover(roots?: string[]) {
     if (!window.nexus?.plugins) {
-      setMessage({ ok: false, text: 'Поиск плагинов на компьютере доступен только в desktop-версии Nexus AI.' });
+      setMessage({ ok: false, text: 'Поиск плагинов на компьютере доступен только в desktop-версии Onix.' });
       return;
     }
     setBusy('discover');
@@ -301,7 +301,7 @@ export default function PluginsPage(props: {
       <p className="panel-desc">
         Плагины — это папки с файлом <code style={{ color: '#b8c3dd' }}>plugin.json</code> (без исполняемого кода): они добавляют команды-примеры,
         шаблоны и подключаются к хукам конвейера. Нажми «Найти плагины на компьютере» — программа сама найдёт на диске плагины,
-        которых ещё нет в Nexus AI, и предложит установить выбранные. Во вкладке «Каталог» — готовые паки в один клик и идеи с GitHub.
+        которых ещё нет в Onix, и предложит установить выбранные. Во вкладке «Каталог» — готовые паки в один клик и идеи с GitHub.
       </p>
 
       <div className="plugins-tabs" role="tablist" aria-label="Разделы плагинов">

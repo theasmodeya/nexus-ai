@@ -424,7 +424,7 @@ async function callOpenAICompatible(req: ChatRequest): Promise<CallResult> {
   if (provider.apiKey) headers['Authorization'] = `Bearer ${provider.apiKey}`;
   if (provider.id === 'openrouter') {
     headers['HTTP-Referer'] = 'https://nexus-ai.local';
-    headers['X-Title'] = 'Nexus AI';
+    headers['X-Title'] = 'Onix';
   }
 
   const wantStream = !!(stream && onToken);

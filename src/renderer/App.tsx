@@ -837,7 +837,7 @@ export default function App() {
         }
       }
       if (isCurrent()) {
-        notifyDone('Nexus AI: ответ готов', `${settings.activeChatModel.provider}/${settings.activeChatModel.model}`);
+        notifyDone('Onix: ответ готов', `${settings.activeChatModel.provider}/${settings.activeChatModel.model}`);
         pushToast('✅ Ответ готов — кликни, чтобы перейти к чату', 'ok');
       }
     } catch (err: any) {
@@ -906,7 +906,7 @@ export default function App() {
       }
     };
     await Promise.allSettled([runSide(selA, 'a'), runSide(selB, 'b')]);
-    notifyDone('Nexus AI: сравнение готово', 'Обе модели ответили — выбери лучший ответ.');
+    notifyDone('Onix: сравнение готово', 'Обе модели ответили — выбери лучший ответ.');
   }
 
   function handlePickBest(resultId: string, sideKey: 'a' | 'b') {
@@ -1159,7 +1159,7 @@ export default function App() {
             const summary = buildPipelineSummary(e.run);
             const asst: Message = { id: uid('m'), role: 'assistant', content: summary, createdAt: Date.now(), meta: { pipelineRunId: e.run.id } };
             updateSession(session!.id, (s) => ({ ...s, messages: [...s.messages, asst], updatedAt: Date.now() }));
-            notifyDone('Nexus AI: генерация завершена', e.run.fileName);
+            notifyDone('Onix: генерация завершена', e.run.fileName);
           }
         },
       });
@@ -1266,7 +1266,7 @@ export default function App() {
           const summary = buildPipelineSummary(finalRun);
           const asst: Message = { id: uid('m'), role: 'assistant', content: summary, createdAt: Date.now(), meta: { pipelineRunId: finalRun.id } };
           updateSession(session!.id, (s) => ({ ...s, messages: [...s.messages, asst], updatedAt: Date.now() }));
-          notifyDone('Nexus AI: генерация завершена', `${finalRun.fileName}${autofixUsed ? ` (автопочинка: ${autofixUsed} попыт.)` : ''}`);
+          notifyDone('Onix: генерация завершена', `${finalRun.fileName}${autofixUsed ? ` (автопочинка: ${autofixUsed} попыт.)` : ''}`);
         }
       }
     } catch (err: any) {
@@ -1322,7 +1322,7 @@ export default function App() {
     setDevLaunchFailed(false);
     try {
       if (!window.nexus?.update?.check) {
-        pushToast('Проверка обновлений доступна только в desktop-версии Nexus AI.', 'err');
+        pushToast('Проверка обновлений доступна только в desktop-версии Onix.', 'err');
         return;
       }
       const betaEnabled = settings.plugins.some((p) => p.id === 'beta-updates' && p.enabled);
@@ -1743,7 +1743,7 @@ export default function App() {
       for (const p of clone.providers) p.apiKey = '';
     }
     const data = {
-      app: 'Nexus AI',
+      app: 'Onix',
       version: appVersion,
       exportedAt: new Date().toISOString(),
       includeKeys,
@@ -1781,9 +1781,9 @@ export default function App() {
   }
 
   function handleExportSessionMd(s: ChatSession) {
-    const lines: string[] = [`# ${s.title || 'Сессия Nexus AI'}`, '', `_Экспортировано: ${new Date().toISOString()}_`, ''];
+    const lines: string[] = [`# ${s.title || 'Сессия Onix'}`, '', `_Экспортировано: ${new Date().toISOString()}_`, ''];
     for (const m of s.messages) {
-      lines.push(`## ${m.role === 'user' ? 'Вы' : 'Nexus AI'}${m.model ? ` (${m.model})` : ''}`);
+      lines.push(`## ${m.role === 'user' ? 'Вы' : 'Onix'}${m.model ? ` (${m.model})` : ''}`);
       lines.push('');
       lines.push(m.content || '');
       if (m.usage) lines.push('', `_Токены: ${m.usage.totalTokens}${m.usage.durationMs ? ` · ${(m.usage.durationMs / 1000).toFixed(1)} с` : ''}_`);
@@ -1795,7 +1795,7 @@ export default function App() {
 
   async function handlePickProject(): Promise<string | null> {
     if (!window.nexus?.fs) {
-      setTerminalLines((prev) => [...prev, '[project] Открытие папки доступно в desktop-версии Nexus AI.']);
+      setTerminalLines((prev) => [...prev, '[project] Открытие папки доступно в desktop-версии Onix.']);
       return null;
     }
     const picked = await window.nexus.fs.pickProject();
@@ -2072,7 +2072,7 @@ export default function App() {
       {showSplash && (
         <div className="splash-overlay">
           <AsciiEyeLoader />
-          <div className="splash-title">Nexus AI</div>
+          <div className="splash-title">Onix</div>
           <div className="splash-subtitle">Загрузка…</div>
           <div className="splash-bar"><span /></div>
           <div className="splash-version">v{appVersion}</div>
@@ -2082,7 +2082,7 @@ export default function App() {
         <div className="topbar-left">
           <div className="brand">
             <div className="brand-mark">N</div>
-            <span>Nexus AI <small>desktop</small></span>
+            <span>Onix <small>desktop</small></span>
           </div>
           <div className="mode-switch">
             <button className={`mode-btn ${mode === 'agent' ? 'active' : ''}`} onClick={() => switchMode('agent')}>
@@ -2181,7 +2181,7 @@ export default function App() {
                   className={`update-pill ${updateInfo?.status || ''}`}
                   onClick={handleUpdatePillClick}
                   disabled={updateInfo?.status === 'checking' || updateInfo?.status === 'downloading'}
-                  title={updateInfo?.message || 'Обновление Nexus AI — только по нажатию, без автопроверок'}
+                  title={updateInfo?.message || 'Обновление Onix — только по нажатию, без автопроверок'}
                 >
                   {updateInfo?.status === 'downloading' && (
                     <span className="update-pill-progress" style={{ width: `${updateInfo.progress}%` }} />
@@ -2207,7 +2207,7 @@ export default function App() {
                   <span>⚙️</span> Настройки / API-ключи
                 </button>
                 <div className="sidebar-version">
-                  <span title="Установленная версия">Nexus AI v{appVersion}</span>
+                  <span title="Установленная версия">Onix v{appVersion}</span>
                   <button className={`sidebar-version-check ${updateInfo?.status === 'checking' ? 'checking' : ''}`} title="Проверить обновления" disabled={updateInfo?.status === 'checking'} onClick={handleCheckUpdates}>↻</button>
                 </div>
                 {updateInfo && (updateInfo.status === 'not-available' || updateInfo.status === 'error') && (
@@ -2522,7 +2522,7 @@ export default function App() {
               </div>
             )}
             <div className="modal-note">
-              Если нажать «Нет» — ничего на диск не запишется, код останется только во внутренней вкладке Nexus AI.
+              Если нажать «Нет» — ничего на диск не запишется, код останется только во внутренней вкладке Onix.
             </div>
             <div className="modal-actions">
               <button className="btn ghost" onClick={handleDeclineDiskWrite} disabled={diskWriteBusy}>
@@ -2558,7 +2558,7 @@ export default function App() {
       {starPromptOpen && !whatsNewOpen && (
         <div className="modal-overlay" role="dialog" aria-modal="true" aria-label="Поставь звезду на GitHub" onClick={(e) => { if (e.target === e.currentTarget) snoozeStarPrompt(); }}>
           <div className="modal-card">
-            <div className="modal-title">⭐ Нравится Nexus AI?</div>
+            <div className="modal-title">⭐ Нравится Onix?</div>
             <div className="modal-text" style={{ marginBottom: 8 }}>
               Поставь 5 звёзд репозиторию на GitHub — это бесплатно и помогает проекту расти.
               Там же можно следить за новыми релизами.

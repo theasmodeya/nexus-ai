@@ -73,7 +73,7 @@ export default function PhonePage() {
     return (
       <div className="panel-page">
         <h2>📱 Телефон</h2>
-        <p className="panel-desc">Подключение телефона доступно в приложения Nexus AI на компьютере.</p>
+        <p className="panel-desc">Подключение телефона доступно в приложения Onix на компьютере.</p>
       </div>
     );
   }

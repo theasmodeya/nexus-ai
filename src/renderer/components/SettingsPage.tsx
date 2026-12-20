@@ -322,7 +322,7 @@ export default function SettingsPage(props: {
         <h3>Версия приложения</h3>
         <div className="provider-card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, flexWrap: 'wrap' }}>
           <div>
-            <div style={{ fontWeight: 650 }}>Nexus AI v{currentVersion || settings.lastSeenVersion || '—'}</div>
+            <div style={{ fontWeight: 650 }}>Onix v{currentVersion || settings.lastSeenVersion || '—'}</div>
             <div className="small-muted" style={{ marginTop: 4 }}>Окно «Что нового» показывается один раз при первом запуске новой версии.</div>
           </div>
           {onShowWhatsNew && (

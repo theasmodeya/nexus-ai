@@ -1,10 +1,10 @@
 {
     "name": "nexus-ai",
-    "version": "0.5.27",
+    "version": "0.5.28",
     "private": true,
-    "description": "Nexus AI - multi-agent AI desktop app",
+    "description": "Onix - multi-agent AI desktop app",
     "main": "dist-electron/main/main.js",
-    "author": "Nexus AI",
+    "author": "Onix",
     "scripts": {
         "dev": "concurrently -k \"vite\" \"wait-on tcp:5173 && tsc -p tsconfig.electron.json && electron .\"",
         "build:renderer": "vite build",
@@ -53,7 +53,7 @@
     },
     "build": {
         "appId": "com.nexus.ai",
-        "productName": "Nexus AI",
+        "productName": "Onix",
         "files": [
             "dist/renderer/**",
             "dist-electron/**",

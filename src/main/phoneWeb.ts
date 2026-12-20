@@ -4,7 +4,7 @@ export const PHONE_WEB_HTML = `<!doctype html>
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1020">
-<title>Nexus AI — телефон</title>
+<title>Onix — телефон</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%}
 body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;background:#0b1020;color:#e8ecf6;display:flex;flex-direction:column}
@@ -53,7 +53,7 @@ button{font:inherit;cursor:pointer}
 </style></head>
 <body>
 <div id="pair">
-  <h1>Nexus AI на телефоне</h1>
+  <h1>Onix на телефоне</h1>
   <p>Открой Nexus на компьютере, включи плагин «Телефон» и введи код из пяти квадратиков. Код обновляется по расписанию, телефон после подключения остаётся на связи.</p>
   <div class="boxes" id="boxes">
     <input maxlength="1" autocomplete="off" autocapitalize="characters" inputmode="text">
@@ -68,7 +68,7 @@ button{font:inherit;cursor:pointer}
 
 <div id="app" class="hidden">
   <div class="topbar">
-    <span class="logo">Nexus AI</span><span class="sp"></span>
+    <span class="logo">Onix</span><span class="sp"></span>
     <button class="icon-btn" id="logoutBtn">Отключить телефон</button>
   </div>
   <div class="tabs">
@@ -241,7 +241,7 @@ function renderMessages(messages){
     d.className='msg '+(m.role==='user'?'user':'assistant');
     d.textContent=m.content||'';
     var meta=document.createElement('span'); meta.className='mmeta';
-    meta.textContent = m.role==='user' ? 'Вы' : (m.model||'Nexus AI');
+    meta.textContent = m.role==='user' ? 'Вы' : (m.model||'Onix');
     d.appendChild(meta);
     view.appendChild(d);
   });
