@@ -984,8 +984,8 @@ button { cursor: pointer; }
 }
 /* Позиция глаза зависит от того, есть ли уже сообщения в чате (холст 936x468, центр — середина):
    пустой чат — как в v0.2.2 и на 10px выше (центр на 75px), с сообщениями — как в v0.2.1 (центр на 105px). */
-.persistent-eye-top.eye-pos-empty .eye-indicator-canvas { margin-top: -105px; }
-.persistent-eye-top.eye-pos-chat .eye-indicator-canvas { margin-top: -75px; }
+.persistent-eye-top.eye-pos-empty .eye-indicator-canvas { margin-top: -35px; }
+.persistent-eye-top.eye-pos-chat .eye-indicator-canvas { margin-top: -5px; }
 .persistent-eye-top .eye-label {
   position: absolute;
   bottom: 4px;
