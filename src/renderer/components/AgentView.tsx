@@ -28,6 +28,7 @@ if (typeof window !== 'undefined') {
 }
 import { Attachment, ChatSession, PipelineKind, PipelineRun, PipelineStageResult, ProjectFileEntry } from '../types';
 import { MAX_ATTACHMENTS_PER_MESSAGE, filesToAttachments } from '../lib/attachments';
+import { startStickFollow } from '../lib/scrollFollow';
 import { copyTextToClipboard, formatUsage } from './ChatView';
 
 function Markdown({ text, light }: { text: string; light?: boolean }) {
@@ -346,18 +347,13 @@ export default function AgentView(props: {
   const [hideTerminal, setHideTerminal] = useState(false);
 
   const [showFeedDown, setShowFeedDown] = useState(false);
-  const prevAgentMsgCountRef = useRef(0);
-  const runStagesKey = runs[0]?.stages.map((s) => s.status).join(',') || '';
-  const lastAgentMsgContent = session?.messages[session.messages.length - 1]?.content;
+  // Плавное следование за низом (как в OpenCode): пока пользователь у низа,
+  // лента мягко подплывает к новому выводу; прокрутил вверх — вид не дёргаем.
   useEffect(() => {
-    // Не «отбрасываем» вид, пока пользователь читает историю во время стрима:
-    // следуем за новым текстом только если он уже у низа; smooth — лишь на новое сообщение.
-    if (!stickFeedRef.current) return;
-    const count = session?.messages.length || 0;
-    const isNewMessage = count !== prevAgentMsgCountRef.current;
-    prevAgentMsgCountRef.current = count;
-    endRef.current?.scrollIntoView({ behavior: isNewMessage ? 'smooth' : 'instant', block: 'end' });
-  }, [runs.length, runStagesKey, session?.messages.length, lastAgentMsgContent]);
+    const el = feedRef.current;
+    if (!el) return;
+    return startStickFollow(el, () => stickFeedRef.current);
+  }, []);
   useEffect(() => {
     if (!hideTerminal && stickTermRef.current) termRef.current?.scrollTo({ top: termRef.current.scrollHeight });
   }, [terminalLines.length, hideTerminal]);
@@ -371,7 +367,7 @@ export default function AgentView(props: {
   function scrollFeedBottomNow() {
     stickFeedRef.current = true;
     setShowFeedDown(false);
-    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    // Дальше плавно ведёт следящая анимация (startStickFollow выше)
   }
   function handleTermScroll() {
     const el = termRef.current;

@@ -8,6 +8,7 @@ import { Attachment, ChatSession, ReasoningEffort, TokenUsage } from '../types';
 import { MAX_ATTACHMENTS_PER_MESSAGE, filesToAttachments } from '../lib/attachments';
 import { REASONING_EFFORT_OPTIONS, normalizeReasoningEffort } from '../lib/reasoning';
 import EyeIndicator, { EyePhase } from './EyeIndicator';
+import { startStickFollow } from '../lib/scrollFollow';
 
 export async function copyTextToClipboard(text: string): Promise<boolean> {
   try {
@@ -211,23 +212,27 @@ export default function ChatView(props: {
   const persistentProgress = eyePhase === 'reading' ? eyeProgress : 0;
 
   const lastMessageContent = session?.messages[session.messages.length - 1]?.content;
+  // Плавное следование за низом (как в OpenCode): пока пользователь у низа,
+  // лента мягко подплывает к новым сообщениям; прокрутил вверх — не дёргаем.
+  useEffect(() => {
+    const el = messagesRef.current;
+    if (!el) return;
+    return startStickFollow(el, () => stickBottomRef.current);
+  }, []);
   useEffect(() => {
     const count = session?.messages.length || 0;
     const hasCompareResults = (compareResults?.length || 0) > 0;
-    // Пустой чат: экран приветствия не должен уезжать под автопрокрутку вниз —
-    // если он выше области сообщений, заголовок иначе обрежется сверху.
+    const wasEmpty = prevMsgCountRef.current === 0;
+    prevMsgCountRef.current = count;
+    // Пустой чат: экран приветствия не должен уезжать под автопрокрутку вниз.
     if (count === 0 && !hasCompareResults) {
-      prevMsgCountRef.current = count;
+      stickBottomRef.current = false;
       if (messagesRef.current) messagesRef.current.scrollTop = 0;
       return;
     }
-    // Скроллим вниз только если пользователь уже внизу (при стриме — без анимации,
-    // чтобы не было наслаивающихся smooth-эффектов на каждый токен).
-    if (!stickBottomRef.current) return;
-    const isNewMessage = count !== prevMsgCountRef.current;
-    prevMsgCountRef.current = count;
-    endRef.current?.scrollIntoView({ behavior: isNewMessage ? 'smooth' : 'instant' });
-  }, [session?.messages.length, lastMessageContent, compareResults?.length]);
+    // Первое сообщение после пустого чата — снова следуем за низом.
+    if (wasEmpty && count > 0) stickBottomRef.current = true;
+  }, [session?.id, session?.messages.length, compareResults?.length]);
 
   function handleMessagesScroll() {
     const el = messagesRef.current;
@@ -239,7 +244,7 @@ export default function ChatView(props: {
   function scrollBottomNow() {
     stickBottomRef.current = true;
     setShowScrollDown(false);
-    endRef.current?.scrollIntoView({ behavior: 'smooth' });
+    // Дальше плавно ведёт следящая анимация (startStickFollow выше)
   }
 
   // Короткое сяйво композера после завершения генерации (п.12)
