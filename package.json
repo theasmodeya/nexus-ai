@@ -1,6 +1,6 @@
 {
     "name": "nexus-ai",
-    "version": "0.5.30",
+    "version": "0.5.31",
     "private": true,
     "description": "Onix - multi-agent AI desktop app",
     "main": "dist-electron/main/main.js",

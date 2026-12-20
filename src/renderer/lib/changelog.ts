@@ -5,6 +5,13 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: Record<string, ChangelogEntry> = {
+  '0.5.31': {
+    version: '0.5.31',
+    title: 'Более округлый глаз на значке',
+    items: [
+      'Пиксельный ASCII-глаз на значке приложения сделан более округлым: остроконечный миндаль заменён на овальный контур, глаз стал шире и мягче по форме.',
+    ],
+  },
   '0.5.30': {
     version: '0.5.30',
     title: 'Пиксельный ASCII-глаз на значке Onix',
