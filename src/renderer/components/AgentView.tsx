@@ -28,7 +28,6 @@ if (typeof window !== 'undefined') {
 }
 import { Attachment, ChatSession, PipelineKind, PipelineRun, PipelineStageResult, ProjectFileEntry } from '../types';
 import { MAX_ATTACHMENTS_PER_MESSAGE, filesToAttachments } from '../lib/attachments';
-import { attachSmoothWheel } from '../lib/smoothScroll';
 import { copyTextToClipboard, formatUsage } from './ChatView';
 
 function Markdown({ text, light }: { text: string; light?: boolean }) {
@@ -369,12 +368,6 @@ export default function AgentView(props: {
     stickFeedRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 90;
     setShowFeedDown(!stickFeedRef.current);
   }
-  // Плавное листание колесом мыши по ленте агента
-  useEffect(() => {
-    const el = feedRef.current;
-    if (!el) return;
-    return attachSmoothWheel(el);
-  }, []);
   function scrollFeedBottomNow() {
     stickFeedRef.current = true;
     setShowFeedDown(false);

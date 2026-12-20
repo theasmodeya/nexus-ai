@@ -1998,8 +1998,9 @@ body, .app-shell, .content, .sidebar, .statusbar, .chat-messages, .composer, .ag
 
 /* ================= v0.5.14: плавное листание везде =================
    CSS scroll-behavior покрывает клавиатуру (PageUp/PageDown, End/Home),
-   кнопки «↓ Вниз» и программную прокрутку; колесо мыши в лентах чата и
-   агента анимирует smoothScroll.ts (инерция вместо резких скачков). */
+   кнопки «↓ Вниз» и программную прокрутку; колесо мыши листает родным
+   плавным скроллом Chromium. JS-перехват колеса (smoothScroll.ts) убран
+   в v0.5.24: он конфликтовал с CSS-smooth и лента «залипала». */
 .chat-messages,
 .agent-chat-messages,
 .conveyor-feed,
