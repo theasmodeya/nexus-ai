@@ -5,6 +5,13 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: Record<string, ChangelogEntry> = {
+  '0.5.23': {
+    version: '0.5.23',
+    title: 'Глаз чуть выше',
+    items: [
+      'Глаз поднят чуть выше (на ~30px от положения v0.5.22): холст в пустом чате −65px, с сообщениями −35px.',
+    ],
+  },
   '0.5.22': {
     version: '0.5.22',
     title: 'Глаз опущен ниже',
