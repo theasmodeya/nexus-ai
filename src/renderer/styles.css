@@ -1546,9 +1546,10 @@ option:checked { background-color: #4f46e5; color: #ffffff; }
   -webkit-backdrop-filter: none !important;
   box-shadow: none !important;
 }
-/* Глаз заезжает под стеклянную плашку: его верх размывается стеклом и виден сквозь неё. */
+/* Глаз заезжает под стеклянную плашку: его верх размывается стеклом и виден сквозь неё.
+   v0.5.21: плашка переехала в топбар (портал), поэтому заезд под неё больше не нужен. */
 .persistent-eye-top {
-  margin-top: -46px;
+  margin-top: 0;
   position: relative;
   z-index: 1;
 }
@@ -1816,8 +1817,8 @@ option:checked { background-color: #4f46e5; color: #ffffff; }
 }
 /* Низ холста глаза растворяется до границы контейнера вместо жёсткого среза */
 .persistent-eye-top .eye-indicator-canvas {
-  -webkit-mask-image: linear-gradient(to bottom, #000 52%, transparent 92%);
-  mask-image: linear-gradient(to bottom, #000 52%, transparent 92%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
 }
 /* Композер «плавает»: над ним нет жёсткой линии-разделителя, сообщения
    растворяются в фон перед полем ввода (как на референсе). */
