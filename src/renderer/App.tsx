@@ -193,6 +193,7 @@ export default function App() {
   const [compareSecond, setCompareSecond] = useState<ModelSelection>(() => DEFAULT_SETTINGS.compareSecondModel || { provider: 'gemini', model: 'gemini-2.5-flash-lite' });
   const [compareResults, setCompareResults] = useState<CompareResult[]>([]);
   const [sessionSearch, setSessionSearch] = useState('');
+  const [sessionsSearchOpen, setSessionsSearchOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteQuery, setPaletteQuery] = useState('');
   const [paletteActiveIndex, setPaletteActiveIndex] = useState(0);
@@ -501,6 +502,12 @@ export default function App() {
         return b.updatedAt - a.updatedAt;
       });
   }, [sessions, mode, sessionSearch, settings.pinnedSessionIds]);
+
+  // Активная вкладка чата сверху всегда видна в горизонтальной полосе
+  useEffect(() => {
+    if (!activeSessionId) return;
+    document.getElementById(`top-session-tab-${activeSessionId}`)?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  }, [activeSessionId, mode]);
 
   function togglePinSession(id: string) {
     setSettings((prev) => {
@@ -2093,12 +2100,74 @@ export default function App() {
         </div>
       </div>
 
+      {page === 'main' && !zenMode && (
+        <div className="top-sessions-bar">
+          <button className="icon-btn top-sessions-icon" title={effectiveCollapsed ? 'Показать панель' : 'Скрыть панель'} onClick={() => { setSidebarCollapsed(v => !v); }}>
+            {effectiveCollapsed ? '»' : '☰'}
+          </button>
+          <button className={`icon-btn top-sessions-icon ${sessionsSearchOpen ? 'active' : ''}`} title="Поиск по сессиям" onClick={() => setSessionsSearchOpen(v => !v)}>🔎</button>
+          {sessionsSearchOpen && (
+            <input
+              className="input top-sessions-search"
+              placeholder="🔎 Поиск по сессиям…"
+              value={sessionSearch}
+              autoFocus
+              onChange={(e) => setSessionSearch(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Escape') { setSessionSearch(''); setSessionsSearchOpen(false); } }}
+            />
+          )}
+          <div className="top-sessions-scroll">
+            {visibleSessions.map((s) => {
+              const pinned = (settings.pinnedSessionIds || []).includes(s.id);
+              const tokens = sessionTotalTokens(s);
+              return (
+                <div
+                  key={s.id}
+                  id={`top-session-tab-${s.id}`}
+                  className={`top-session-tab ${s.id === activeSessionId ? 'active' : ''}`}
+                  title={`${s.title || 'Без названия'} — ${formatTime(s.updatedAt)} · ${s.messages.length} сообщ.${tokens > 0 ? ` · ~${tokens.toLocaleString('ru-RU')} ток.` : ''}`}
+                  onClick={() => { setActiveSessionId(s.id); setPage('main'); }}
+                >
+                  <span className="top-session-tab-icon">{pinned ? '📌' : mode === 'chat' ? '💬' : '🛠'}</span>
+                  {editingSessionId === s.id ? (
+                    <input
+                      className="input top-session-rename"
+                      autoFocus
+                      value={editingTitle}
+                      onClick={(e) => e.stopPropagation()}
+                      onChange={(e) => setEditingTitle(e.target.value)}
+                      onBlur={() => saveSessionTitle(s.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') saveSessionTitle(s.id);
+                        if (e.key === 'Escape') setEditingSessionId(null);
+                      }}
+                    />
+                  ) : (
+                    <span
+                      className="top-session-tab-title"
+                      title="Двойной клик — переименовать"
+                      onDoubleClick={(e) => { e.stopPropagation(); setEditingSessionId(s.id); setEditingTitle(s.title || ''); }}
+                    >
+                      {s.title || 'Без названия'}
+                    </span>
+                  )}
+                  <button className="top-session-tab-pin" title={pinned ? 'Открепить' : 'Закрепить'} onClick={(e) => { e.stopPropagation(); togglePinSession(s.id); }}>📌</button>
+                  <button className="top-session-tab-close" title="Удалить" onClick={(e) => { e.stopPropagation(); deleteSession(s.id); }}>✕</button>
+                </div>
+              );
+            })}
+            {visibleSessions.length === 0 && (
+              <span className="top-sessions-empty">{sessionSearch.trim() ? 'Ничего не найдено' : 'Пока пусто — нажми +'}</span>
+            )}
+          </div>
+          <button className="icon-btn top-sessions-icon top-sessions-plus" title={mode === 'chat' ? 'Новый чат' : 'Новая задача'} onClick={newSession}>+</button>
+        </div>
+      )}
+
       <div className="workspace">
         <aside className={`sidebar ${effectiveCollapsed ? 'collapsed' : ''}`} style={{ width: effectiveCollapsed ? 52 : sidebarWidth, minWidth: effectiveCollapsed ? 52 : sidebarWidth }}>
           <div className="sidebar-header">
-            {!effectiveCollapsed && <div className="sidebar-title">{mode === 'chat' ? 'Чаты' : 'Задачи агента'}</div>}
-            <div style={{ display: 'flex', gap: 6, marginLeft: effectiveCollapsed ? 0 : 'auto' }}>
-              {!effectiveCollapsed && <button className="new-chat-btn" onClick={newSession}>+ Новый</button>}
+            <div style={{ display: 'flex', gap: 6, marginLeft: 'auto' }}>
               <button className="icon-btn sidebar-toggle" title={effectiveCollapsed ? 'Показать панель' : 'Скрыть панель'} onClick={() => { setZenMode(false); setSidebarCollapsed(v => !v); }}>
                 {effectiveCollapsed ? '»' : '«'}
               </button>
@@ -2106,60 +2175,6 @@ export default function App() {
           </div>
           {!effectiveCollapsed && (
             <>
-              <div style={{ padding: '2px 12px 8px' }}>
-                <input
-                  className="input session-search"
-                  placeholder="🔎 Поиск по сессиям…"
-                  value={sessionSearch}
-                  onChange={(e) => setSessionSearch(e.target.value)}
-                />
-              </div>
-              <div className="session-list">
-                {visibleSessions.map((s) => {
-                  const pinned = (settings.pinnedSessionIds || []).includes(s.id);
-                  const tokens = sessionTotalTokens(s);
-                  return (
-                    <div key={s.id} className={`session-item ${s.id === activeSessionId ? 'active' : ''}`} onClick={() => { setActiveSessionId(s.id); setPage('main'); }}>
-                      <div className="session-icon">{pinned ? '📌' : mode === 'chat' ? '💬' : '🛠'}</div>
-                      <div className="session-meta">
-                        {editingSessionId === s.id ? (
-                          <input
-                            className="input session-rename"
-                            autoFocus
-                            value={editingTitle}
-                            onClick={(e) => e.stopPropagation()}
-                            onChange={(e) => setEditingTitle(e.target.value)}
-                            onBlur={() => saveSessionTitle(s.id)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') saveSessionTitle(s.id);
-                              if (e.key === 'Escape') setEditingSessionId(null);
-                            }}
-                          />
-                        ) : (
-                          <div
-                            className="session-title"
-                            title="Двойной клик — переименовать"
-                            onDoubleClick={(e) => { e.stopPropagation(); setEditingSessionId(s.id); setEditingTitle(s.title || ''); }}
-                          >
-                            {s.title || 'Без названия'}
-                          </div>
-                        )}
-                        <div className="session-sub">
-                          {formatTime(s.updatedAt)} · {s.messages.length} сообщ.{tokens > 0 ? ` · ~${tokens.toLocaleString('ru-RU')} ток.` : ''}
-                        </div>
-                      </div>
-                      <button className={`session-pin ${pinned ? 'pinned' : ''}`} title={pinned ? 'Открепить' : 'Закрепить'} onClick={(e) => { e.stopPropagation(); togglePinSession(s.id); }}>📌</button>
-                      <button className="session-pin" title="Экспорт чата в .md" onClick={(e) => { e.stopPropagation(); handleExportSessionMd(s); }}>⬇</button>
-                      <button className="session-delete" title="Удалить" onClick={(e) => { e.stopPropagation(); deleteSession(s.id); }}>✕</button>
-                    </div>
-                  );
-                })}
-                {visibleSessions.length === 0 && (
-                  <div style={{ padding: 16, color: 'var(--text-dim)', fontSize: 12, lineHeight: 1.6 }}>
-                    {sessionSearch.trim() ? 'Ничего не найдено по поиску.' : 'Пока пусто. Нажми «+ Новый», чтобы начать.'}
-                  </div>
-                )}
-              </div>
               <div className="sidebar-footer">
                 {showUpdatePill && (
                 <button

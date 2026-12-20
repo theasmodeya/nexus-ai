@@ -2038,3 +2038,76 @@ body, .app-shell, .content, .sidebar, .statusbar, .chat-messages, .composer, .ag
 @media (max-width: 1150px) {
   .topbar-chat-slot .chat-topbar { flex-wrap: wrap; justify-content: center; }
 }
+
+/* ================= v0.5.26: чаты сверху горизонтальными вкладками ================= */
+.top-sessions-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border-soft);
+  background: color-mix(in srgb, var(--bg-soft) 72%, transparent);
+  backdrop-filter: blur(14px) saturate(1.4);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  flex-shrink: 0;
+}
+.top-sessions-icon { flex: 0 0 auto; }
+.top-sessions-search { width: 200px; flex: 0 0 auto; padding: 5px 10px; font-size: 12px; }
+.top-sessions-scroll {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  scroll-behavior: smooth;
+}
+.top-sessions-scroll::-webkit-scrollbar { display: none; }
+.top-session-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  max-width: 220px;
+  padding: 5px 8px 5px 10px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+.top-session-tab:hover { background: rgba(255,255,255,0.07); color: var(--text); }
+.top-session-tab.active {
+  background: linear-gradient(120deg, rgba(62,207,142,0.30), rgba(167,139,250,0.26), rgba(232,121,249,0.22));
+  border-color: rgba(62,207,142,0.45);
+  color: var(--text);
+}
+.top-session-tab-icon { font-size: 11px; flex: 0 0 auto; }
+.top-session-tab-title { overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+.top-session-rename { width: 130px; padding: 2px 6px; font-size: 12px; }
+.top-session-tab-pin,
+.top-session-tab-close {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px; height: 18px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 10px;
+  cursor: pointer;
+  flex: 0 0 auto;
+  transition: opacity 0.15s ease, background 0.15s ease;
+}
+.top-session-tab:hover .top-session-tab-close,
+.top-session-tab:hover .top-session-tab-pin { display: inline-flex; }
+.top-session-tab-close:hover { background: rgba(224,82,82,0.35); color: #fff; }
+.top-session-tab-pin:hover { background: rgba(255,255,255,0.14); }
+.top-sessions-empty { font-size: 12px; color: var(--text-dim); padding: 0 6px; white-space: nowrap; }
+.top-sessions-plus { font-size: 16px; }
+.sidebar .sidebar-footer { margin-top: auto; }
