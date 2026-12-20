@@ -5,6 +5,13 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: Record<string, ChangelogEntry> = {
+  '0.5.29': {
+    version: '0.5.29',
+    title: 'Новый значок приложения Onix',
+    items: [
+      'Новая иконка Onix: тёмный оникс с светящимся глазом-солнцем (градиент циан → индиго → фуксия → янтарь) в центре — на установщике, в панели задач и на рабочем столе.',
+    ],
+  },
   '0.5.28': {
     version: '0.5.28',
     title: 'Переименование: Nexus AI теперь просто Onix',
