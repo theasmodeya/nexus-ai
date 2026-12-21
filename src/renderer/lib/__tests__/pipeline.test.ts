@@ -80,4 +80,9 @@ describe('stageLabelFor', () => {
     expect(stageLabelFor('reviewer', 'plan', 'Проверяющий')).toContain('Архитектор');
     expect(stageLabelFor('fixer', 'build', 'Исправлятор')).toBe('Исправлятор');
   });
+
+  it('falls back to the agent label for custom stages', () => {
+    expect(stageLabelFor('custom', 'plan', '🧪 Тестировщик')).toBe('🧪 Тестировщик');
+    expect(stageLabelFor('custom', 'build', '🧪 Тестировщик')).toBe('🧪 Тестировщик');
+  });
 });

@@ -109,12 +109,13 @@ export function simpleFormat(code: string): string {
     .trim() + '\n';
 }
 
-function demoCode(task: string, lang: LanguageId, stage: 'coder' | 'reviewer' | 'fixer'): string {
-  const note = {
+function demoCode(task: string, lang: LanguageId, stage: PipelineStageName): string {
+  const note = ({
     coder: 'Черновик от Кодировщика',
     reviewer: 'Улучшено Проверяющим',
     fixer: 'Финальная версия после Исправлятора',
-  }[stage];
+    custom: 'Результат пользовательского этапа',
+  } as Record<string, string>)[stage] || 'Результат этапа';
 
   if (lang === 'python') {
     return `# ${note}
@@ -514,17 +515,21 @@ int main() {
 }
 
 export function stageLabelFor(role: PipelineStageName, kind: PipelineKind, fallback: string): string {
-  return kind === 'plan' ? PLAN_STAGE_LABELS[role] : fallback;
+  const planLabel = (PLAN_STAGE_LABELS as Record<string, string>)[role];
+  return kind === 'plan' ? planLabel || fallback : fallback;
 }
 
-function planStageInput(role: 'coder' | 'reviewer' | 'fixer', task: string, lang: LanguageInfo, targetFile: string, previous?: string): string {
+function planStageInput(role: PipelineStageName, task: string, lang: LanguageInfo, targetFile: string, previous?: string): string {
   if (role === 'coder') {
     return `Задача: ${task}\nЦелевой язык реализации: ${lang.name}\nЦелевой файл (когда дойдём до Build): ${targetFile}\nПроанализируй задачу. Код не реализуй.`;
   }
   if (role === 'reviewer') {
     return `Задача: ${task}\nЦелевой язык: ${lang.name}\nЦелевой файл: ${targetFile}\nВот анализ Аналитика. Составь подробный пошаговый план реализации.\n\nАНАЛИЗ:\n${previous || ''}`;
   }
-  return `Задача: ${task}\nЦелевой язык: ${lang.name}\nЦелевой файл: ${targetFile}\nВот план после Архитектора. Проверь его, исправь пропуски и верни финальный план.\n\nПЛАН:\n${previous || ''}`;
+  if (role === 'fixer') {
+    return `Задача: ${task}\nЦелевой язык: ${lang.name}\nЦелевой файл: ${targetFile}\nВот план после Архитектора. Проверь его, исправь пропуски и верни финальный план.\n\nПЛАН:\n${previous || ''}`;
+  }
+  return `Задача: ${task}\nЦелевой язык: ${lang.name}\nЦелевой файл: ${targetFile}\nВот результат предыдущего этапа. Выполни свою часть плана и верни обновлённый план целиком.\n\nПРЕДЫДУЩИЙ ЭТАП:\n${previous || ''}`;
 }
 
 export function isAbortError(err: any, signal?: AbortSignal): boolean {
@@ -549,14 +554,17 @@ const MULTI_FILE_PROTOCOL = `Если решение состоит из нес�
 \`\`\`
 Если файл один — просто один блок \`\`\` с кодом, без заголовка FILE:.`;
 
-function buildStageInput(role: 'coder' | 'reviewer' | 'fixer', task: string, lang: LanguageInfo, fileName: string, previousCode?: string, context?: string): string {
+function buildStageInput(role: PipelineStageName, task: string, lang: LanguageInfo, fileName: string, previousCode?: string, context?: string): string {
   if (role === 'coder') {
     return `Задача: ${task}\nЯзык: ${lang.name}\nГлавный файл: ${fileName}\nНапиши полный рабочий код.\n${MULTI_FILE_PROTOCOL}${context ? `\n\n${context}` : ''}`;
   }
   if (role === 'reviewer') {
     return `Задача: ${task}\nЯзык: ${lang.name}\nИмя файла: ${fileName}\nВот код от кодировщика. Улучши его (читаемость, структура, лишнее убрать), но сохрани поведение.\n\nКОД:\n\`\`\`\n${previousCode || ''}\n\`\`\``;
   }
-  return `Задача: ${task}\nЯзык: ${lang.name}\nГлавный файл: ${fileName}\nВот код после ревью. Найди и исправь ошибки и граничные случаи. Верни финальную версию.\n${MULTI_FILE_PROTOCOL}\n\nКОД:\n\`\`\`\n${previousCode || ''}\n\`\`\``;
+  if (role === 'fixer') {
+    return `Задача: ${task}\nЯзык: ${lang.name}\nГлавный файл: ${fileName}\nВот код после ревью. Найди и исправь ошибки и граничные случаи. Верни финальную версию.\n${MULTI_FILE_PROTOCOL}\n\nКОД:\n\`\`\`\n${previousCode || ''}\n\`\`\``;
+  }
+  return `Задача: ${task}\nЯзык: ${lang.name}\nГлавный файл: ${fileName}\nВот результат предыдущего этапа. Выполни свою задачу по своей системной инструкции и верни полный результат целиком (код — в формате ниже, текст — обычным текстом).\n${MULTI_FILE_PROTOCOL}${context ? `\n\n${context}` : ''}\n\nПРЕДЫДУЩИЙ РЕЗУЛЬТАТ:\n\`\`\`\n${previousCode || ''}\n\`\`\``;
 }
 
 export type PipelineEvent =
@@ -585,7 +593,7 @@ export async function runPipeline(opts: {
   context?: string;
   attachments?: Attachment[];
   signal?: AbortSignal;
-  onAgentModelResolved?: (role: AgentProfile['role'], info: AgentModelResolvedInfo) => void;
+  onAgentModelResolved?: (agentKey: string, info: AgentModelResolvedInfo) => void;
 }): Promise<PipelineRun> {
   const { task, agents, providers, onEvent, shouldFormat, autoCheckAgents, onAgentModelResolved, signal } = opts;
   const kind: PipelineKind = opts.kind || 'build';
@@ -611,6 +619,7 @@ export async function runPipeline(opts: {
   for (const agent of agents) {
     const provider = providers.find((p) => p.id === agent.provider) || providers[0];
     const stage: PipelineStageResult = {
+      agentKey: agent.id || agent.role,
       role: agent.role,
       label: stageLabelFor(agent.role, kind, agent.label),
       status: agent.enabled ? 'running' : 'skipped',
@@ -650,7 +659,7 @@ export async function runPipeline(opts: {
           ? `# План (демо)\n\nЗадача: ${task}\nЦелевой язык: ${info.name}\nЦелевой файл при Build: ${targetFileName}\n\n## Этап: ${stage.label}\n\n- [ ] Уточнить вход и выход программы\n- [ ] Спроектировать функции в файле ${targetFileName}\n- [ ] Реализовать основной сценарий\n- [ ] Добавить обработку ошибок ввода и граничных случаев\n- [ ] Проверить сборку и запуск на примерах\n\n> Демо-план: задан API-ключ — здесь будет настоящий план от нейросети.`
           : demoCode(task, language, agent.role);
         stage.notes = `Демо-режим: для ${provider.name} не задан API-ключ. Показан примерный результат.`;
-        onAgentModelResolved?.(agent.role, {
+        onAgentModelResolved?.(agent.id || agent.role, {
           provider: provider.id,
           model: agent.model,
           status: 'no_key',
@@ -676,12 +685,12 @@ export async function runPipeline(opts: {
             const status: ModelCheckStatus =
               last?.kind === 'not_found' ? 'not_found' : last?.kind === 'temp_unavailable' ? 'temp_unavailable' : last?.kind === 'auth' ? 'auth' : last?.kind === 'no_key' ? 'no_key' : last?.kind === 'aborted' ? 'cancelled' : 'error';
             const msg = `Автоподбор: ни одна модель не заработала — ${summarizeProbeAttempts(found.attempts)}`;
-            onAgentModelResolved?.(agent.role, { provider: provider.id, model: agent.model, status, message: msg, checkedAt: Date.now() });
+            onAgentModelResolved?.(agent.id || agent.role, { provider: provider.id, model: agent.model, status, message: msg, checkedAt: Date.now() });
             throw new Error(msg);
           }
           effectiveModel = found.model;
           stage.model = effectiveModel;
-          onAgentModelResolved?.(agent.role, {
+          onAgentModelResolved?.(agent.id || agent.role, {
             provider: provider.id,
             model: effectiveModel,
             status: 'ok',
@@ -697,7 +706,7 @@ export async function runPipeline(opts: {
         const userInput = kind === 'plan'
           ? planStageInput(agent.role, task, info, targetFileName, previousCode)
           : buildStageInput(agent.role, task, info, fileName, previousCode, opts.context);
-        const effectiveSystemPrompt = kind === 'plan' ? PLAN_AGENT_PROMPTS[agent.role] : agent.systemPrompt;
+        const effectiveSystemPrompt = kind === 'plan' ? ((PLAN_AGENT_PROMPTS as Record<string, string>)[agent.role] || agent.systemPrompt) : agent.systemPrompt;
         // Реальный запрос к задаче. Если модель всё же недоступна (404/503),
         // сами пробуем следующую доступную модель того же провайдера (до 3 запасных),
         // а не падаем сразу в демо-код.
@@ -741,7 +750,7 @@ export async function runPipeline(opts: {
             if (modelToTry !== effectiveModel) {
               stage.model = modelToTry;
               stage.notes = `${stage.notes ? stage.notes + ' ' : ''}Модель ${effectiveModel} не ответила на задачу, автоматически выбрана ${modelToTry}.`;
-              onAgentModelResolved?.(agent.role, {
+              onAgentModelResolved?.(agent.id || agent.role, {
                 provider: provider.id,
                 model: modelToTry,
                 status: 'ok',
@@ -761,7 +770,7 @@ export async function runPipeline(opts: {
             triedModels.push(modelToTry);
             // помечаем неудачную модель в настройках агента
             if (kind === 'not_found' || kind === 'temp_unavailable') {
-              onAgentModelResolved?.(agent.role, {
+              onAgentModelResolved?.(agent.id || agent.role, {
                 provider: provider.id,
                 model: modelToTry,
                 status: kind,

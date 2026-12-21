@@ -115,12 +115,15 @@ function mergeSettings(saved: AppSettings | null | undefined): AppSettings {
   // keep any custom providers user might have added in future
   const extra = (saved.providers || []).filter((p) => !providers.find((d) => d.id === p.id));
   const agents = DEFAULT_SETTINGS.agents.map((def) => {
-    const s = saved.agents?.find((a) => a.role === def.role);
+    const s = saved.agents?.find((a) => a.role === def.role && !a.id);
     if (!s) return def;
-    const legacy = LEGACY_AGENT_PROMPTS[def.role] || [];
+    const legacy = LEGACY_AGENT_PROMPTS[def.role as 'coder' | 'reviewer' | 'fixer'] || [];
     const systemPrompt = legacy.includes(s.systemPrompt) ? def.systemPrompt : (s.systemPrompt || def.systemPrompt);
     return { ...def, ...s, systemPrompt, modelStatus: s.modelStatus || 'unknown' };
   });
+  // Пользовательские агенты (с id) сохраняются как есть, в исходном порядке после встроенных
+  const customAgents = (saved.agents || []).filter((a) => !!a.id);
+  const allAgents = [...agents, ...customAgents];
   const builtinPlugins = DEFAULT_SETTINGS.plugins.map((def) => {
     const s = saved.plugins?.find((p) => p.id === def.id);
     // сохраняем только enabled/disabled пользователя, метаданные берём из актуальных встроенных
@@ -133,7 +136,7 @@ function mergeSettings(saved: AppSettings | null | undefined): AppSettings {
     ...DEFAULT_SETTINGS,
     ...saved,
     providers: [...providers, ...extra],
-    agents,
+    agents: allAgents,
     plugins,
     activeChatModel: saved.activeChatModel || DEFAULT_SETTINGS.activeChatModel,
   };
@@ -1034,6 +1037,7 @@ export default function App() {
       language: detected.language,
       fileName: kind === 'plan' ? 'plan.md' : detected.fileName,
       stages: settings.agents.map((a) => ({
+        agentKey: a.id || a.role,
         role: a.role,
         label: stageLabelFor(a.role, kind, a.label),
         status: a.enabled ? 'pending' : 'skipped',
@@ -1059,8 +1063,8 @@ export default function App() {
         attachments: sentAgentAttachments.length ? sentAgentAttachments : undefined,
         signal: pipelineController.signal,
         autoCheckAgents: settings.autoCheckAgentsBeforeRun ?? true,
-        onAgentModelResolved: (role, info) => {
-          updateAgent(role, {
+        onAgentModelResolved: (key, info) => {
+          updateAgent(key, {
             // неудачную модель не сохраняем как основную — только рабочую
             ...(info.status === 'ok' ? { model: info.model } : {}),
             modelStatus: info.status,
@@ -1068,7 +1072,7 @@ export default function App() {
             modelCheckedAt: info.checkedAt,
           });
           if (info.status === 'ok') {
-            setTerminalLines((prev) => [...prev, `[model] ${role}: доступна модель ${info.provider}/${info.model}.`]);
+            setTerminalLines((prev) => [...prev, `[model] ${key}: доступна модель ${info.provider}/${info.model}.`]);
           }
         },
         onEvent: (e) => {
@@ -1076,7 +1080,7 @@ export default function App() {
             setPipelineRuns((prev) =>
               prev.map((r) => {
                 if (r.id !== placeholderRun.id) return r;
-                const stages = r.stages.map((s) => (s.role === e.stage.role ? { ...e.stage } : s));
+                const stages = r.stages.map((s) => ((s.agentKey || s.role) === (e.stage.agentKey || e.stage.role) ? { ...e.stage } : s));
                 // update file name/lang once we know from task on first event (pipeline computes internally; we infer)
                 return { ...r, stages };
               })
@@ -1436,11 +1440,26 @@ export default function App() {
     }
   }
 
-  function updateAgent(role: AgentProfile['role'], patch: Partial<AgentProfile>) {
+  function agentKeyOf(a: AgentProfile): string {
+    return a.id || a.role;
+  }
+
+  function updateAgent(key: string, patch: Partial<AgentProfile>) {
     setSettings((prev) => ({
       ...prev,
-      agents: prev.agents.map((a) => (a.role === role ? { ...a, ...patch } : a)),
+      agents: prev.agents.map((a) => (agentKeyOf(a) === key ? { ...a, ...patch } : a)),
     }));
+  }
+
+  function handleAddAgent(agent: AgentProfile) {
+    setSettings((prev) => ({ ...prev, agents: [...prev.agents, agent] }));
+  }
+
+  function handleDeleteAgent(key: string) {
+    setSettings((prev) => {
+      if (prev.agents.length <= 1) return prev;
+      return { ...prev, agents: prev.agents.filter((a) => agentKeyOf(a) !== key) };
+    });
   }
 
   function updateSettings(patch: Partial<AppSettings>) {
@@ -1453,14 +1472,14 @@ export default function App() {
     pickedByProvider: Map<ProviderId, string>;
   }
 
-  async function pickAvailableForAgent(role: AgentProfile['role'], ctx: AutoPickCtx): Promise<string | null> {
-    const agent = ctx.agents.find((a) => a.role === role);
+  async function pickAvailableForAgent(key: string, ctx: AutoPickCtx): Promise<string | null> {
+    const agent = ctx.agents.find((a) => agentKeyOf(a) === key);
     if (!agent) return null;
     let provider = ctx.providers.find((p) => p.id === agent.provider) || ctx.providers[0];
     if (!provider) return null;
 
     if (!providerHasKey(provider)) {
-      updateAgent(role, {
+      updateAgent(key, {
         modelStatus: 'no_key',
         modelStatusMessage: `Не задан API-ключ для ${provider.name}. Вставь ключ в Настройках.`,
         modelCheckedAt: Date.now(),
@@ -1468,7 +1487,7 @@ export default function App() {
       return null;
     }
 
-    updateAgent(role, { modelStatus: 'checking', modelStatusMessage: 'Проверяем доступные модели провайдера...' });
+    updateAgent(key, { modelStatus: 'checking', modelStatusMessage: 'Проверяем доступные модели провайдера...' });
 
     let refreshed: string[] = [];
     try {
@@ -1495,7 +1514,7 @@ export default function App() {
     const checkedAt = Date.now();
     if (found.model) {
       ctx.pickedByProvider.set(provider.id, found.model);
-      updateAgent(role, {
+      updateAgent(key, {
         model: found.model,
         modelStatus: 'ok',
         modelCheckedAt: checkedAt,
@@ -1510,7 +1529,7 @@ export default function App() {
     const last = found.attempts[found.attempts.length - 1];
     const status: ModelCheckStatus =
       last?.kind === 'not_found' ? 'not_found' : last?.kind === 'temp_unavailable' ? 'temp_unavailable' : last?.kind === 'auth' ? 'auth' : last?.kind === 'no_key' ? 'no_key' : 'error';
-    updateAgent(role, {
+    updateAgent(key, {
       modelStatus: status,
       modelCheckedAt: checkedAt,
       modelStatusMessage: `Рабочая модель не найдена. Проверено: ${summarizeProbeAttempts(found.attempts)}`,
@@ -1518,16 +1537,16 @@ export default function App() {
     return null;
   }
 
-  async function handleAutoPickAgent(role: AgentProfile['role']) {
-    setAutoPicking((s) => ({ ...s, [role]: true }));
+  async function handleAutoPickAgent(key: string) {
+    setAutoPicking((s) => ({ ...s, [key]: true }));
     try {
-      await pickAvailableForAgent(role, {
+      await pickAvailableForAgent(key, {
         providers: [...settings.providers],
         agents: settings.agents,
         pickedByProvider: new Map(),
       });
     } finally {
-      setAutoPicking((s) => ({ ...s, [role]: false }));
+      setAutoPicking((s) => ({ ...s, [key]: false }));
     }
   }
 
@@ -1540,11 +1559,12 @@ export default function App() {
         pickedByProvider: new Map(),
       };
       for (const agent of settings.agents) {
-        setAutoPicking((s) => ({ ...s, [agent.role]: true }));
+        const key = agentKeyOf(agent);
+        setAutoPicking((s) => ({ ...s, [key]: true }));
         try {
-          await pickAvailableForAgent(agent.role, ctx);
+          await pickAvailableForAgent(key, ctx);
         } finally {
-          setAutoPicking((s) => ({ ...s, [agent.role]: false }));
+          setAutoPicking((s) => ({ ...s, [key]: false }));
         }
       }
     } finally {
@@ -1597,7 +1617,7 @@ export default function App() {
     setSettings((prev) => ({
       ...prev,
       agents: prev.agents.map((a) => {
-        const p = map[a.role];
+        const p = (map as Record<string, { provider: ProviderId; model: string }>)[a.role];
         return p ? { ...a, provider: p.provider, model: p.model, enabled: true, modelStatus: 'unknown' as const, modelStatusMessage: undefined, modelCheckedAt: undefined } : a;
       }),
     }));
@@ -2268,6 +2288,8 @@ export default function App() {
               onApplyPreset={handleAgentPreset}
               updateAgent={updateAgent}
               onAutoPickAgent={handleAutoPickAgent}
+              onAddAgent={handleAddAgent}
+              onDeleteAgent={handleDeleteAgent}
               onAutoPickAll={handleAutoPickAll}
               picking={autoPicking}
               onToggleAutoCheck={(value) => updateSettings({ autoCheckAgentsBeforeRun: value })}

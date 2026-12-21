@@ -211,7 +211,7 @@ function PipelineCard({ run, onImplementPlan, theme }: { run: PipelineRun; onImp
       </div>
       <div className="pipeline-stages">
         {run.stages.map((s) => (
-          <StageCard key={s.role} stage={s} markdown={isPlan} light={theme === 'light'} />
+          <StageCard key={s.agentKey || s.role} stage={s} markdown={isPlan} light={theme === 'light'} />
         ))}
       </div>
       {run.status === 'cancelled' && (

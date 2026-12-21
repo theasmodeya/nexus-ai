@@ -75,11 +75,13 @@ export interface ChatSession {
   updatedAt: number;
 }
 
-export type PipelineStageName = 'coder' | 'reviewer' | 'fixer';
+export type PipelineStageName = 'coder' | 'reviewer' | 'fixer' | 'custom';
 
 export type ModelCheckStatus = 'unknown' | 'checking' | 'ok' | 'not_found' | 'temp_unavailable' | 'auth' | 'no_key' | 'cancelled' | 'error';
 
 export interface AgentProfile {
+  /** Уникальный id пользовательского агента (у встроенных отсутствует — ключ = role). */
+  id?: string;
   role: PipelineStageName;
   label: string;
   description: string;
@@ -94,6 +96,8 @@ export interface AgentProfile {
 }
 
 export interface PipelineStageResult {
+  /** Ключ агента (id || role) — отличает этапы с одинаковым базовым role. */
+  agentKey?: string;
   role: PipelineStageName;
   label: string;
   status: 'pending' | 'running' | 'done' | 'error' | 'skipped' | 'cancelled';

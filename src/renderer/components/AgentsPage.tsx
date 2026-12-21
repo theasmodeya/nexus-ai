@@ -58,23 +58,54 @@ function TemperatureField(props: { value: number; onChange: (v: number) => void 
 
 export default function AgentsPage(props: {
   settings: AppSettings;
-  updateAgent: (role: AgentProfile['role'], patch: Partial<AgentProfile>) => void;
-  onAutoPickAgent: (role: AgentProfile['role']) => void;
+  updateAgent: (key: string, patch: Partial<AgentProfile>) => void;
+  onAddAgent?: (agent: AgentProfile) => void;
+  onDeleteAgent?: (key: string) => void;
+  onAutoPickAgent: (key: string) => void;
   onAutoPickAll: () => void;
   picking: Record<string, boolean>;
   onToggleAutoCheck: (value: boolean) => void;
   onApplyPreset?: (kind: 'economy' | 'quality' | 'local') => void;
 }) {
-  const { settings, updateAgent, onAutoPickAgent, onAutoPickAll, picking, onToggleAutoCheck, onApplyPreset } = props;
+  const { settings, updateAgent, onAddAgent, onDeleteAgent, onAutoPickAgent, onAutoPickAll, picking, onToggleAutoCheck, onApplyPreset } = props;
   const autoCheck = settings.autoCheckAgentsBeforeRun ?? true;
   const anyPicking = Object.values(picking).some(Boolean);
+
+  // Форма нового агента
+  const firstProvider = settings.providers[0];
+  const [newLabel, setNewLabel] = React.useState('');
+  const [newDesc, setNewDesc] = React.useState('');
+  const [newProvider, setNewProvider] = React.useState<string>(firstProvider?.id || 'gemini');
+  const [newRole, setNewRole] = React.useState<AgentProfile['role']>('custom');
+  const [newPrompt, setNewPrompt] = React.useState('Ты — специализированный этап конвейера. Выполни свою часть задачи и верни результат целиком.');
+  const newProvObj = settings.providers.find((p) => p.id === newProvider) || firstProvider;
+  const [newModel, setNewModel] = React.useState<string>('');
+  const newModelValue = newModel && newProvObj?.models.includes(newModel) ? newModel : (newProvObj?.models[0] || '');
+
+  function submitNewAgent() {
+    const label = newLabel.trim();
+    if (!label || !onAddAgent) return;
+    onAddAgent({
+      id: `custom-${Date.now()}`,
+      role: newRole,
+      label,
+      description: newDesc.trim() || 'Пользовательский этап конвейера',
+      provider: (newProvider || firstProvider?.id || 'gemini') as AgentProfile['provider'],
+      model: newModelValue,
+      temperature: 0.7,
+      systemPrompt: newPrompt.trim() || 'Выполни свою часть задачи и верни результат целиком.',
+      enabled: true,
+      modelStatus: 'unknown',
+    });
+    setNewLabel('');
+    setNewDesc('');
+  }
 
   return (
     <div className="panel-page">
       <h2>Агенты конвейера</h2>
       <p className="panel-desc">
-        Настрой 3 нейросети, которые работают по цепочке: <b>Кодировщик</b> пишет код → <b>Проверяющий</b> улучшает и сокращает → <b>Исправлятор</b> чинит ошибки.
-        В файл записывается только финальный результат после 3-го этапа. Для каждого этапа можно выбрать свою модель и промпт.
+        Агенты работают по цепочке в порядке списка: результат каждого этапа передаётся следующему. В файл записывается только финальный результат последнего этапа. Можно добавлять своих агентов (они появятся в конце цепочки) — для каждого выбираются своя модель, температура и системная инструкция.
       </p>
 
       <div className="provider-card" style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
@@ -85,6 +116,53 @@ export default function AgentsPage(props: {
         <button className="btn" onClick={() => onApplyPreset?.('economy')}>💸 Эконом <span style={{ color: 'var(--text-dim)', fontSize: 11 }}>все на flash-lite</span></button>
         <button className="btn" onClick={() => onApplyPreset?.('quality')}>💎 Качество <span style={{ color: 'var(--text-dim)', fontSize: 11 }}>Pro / Sonnet / DeepSeek</span></button>
         <button className="btn" onClick={() => onApplyPreset?.('local')}>🏠 Полностью локально <span style={{ color: 'var(--text-dim)', fontSize: 11 }}>все на Ollama</span></button>
+      </div>
+
+      <div className="provider-card">
+        <div style={{ fontWeight: 650, marginBottom: 4 }}>➕ Добавить агента</div>
+        <div className="small-muted" style={{ marginTop: 0, marginBottom: 12 }}>Новый агент встанет в конец цепочки конвейера и будет получать результат предыдущего этапа. Базовый тип задаёт стартовую роль (планировщик/код/ревью/исправление), дальше агент работает по своему промпту.</div>
+        <div className="agent-grid">
+          <div className="field">
+            <label>Название</label>
+            <input className="input" placeholder="Например: Тестировщик" value={newLabel} onChange={(e) => setNewLabel(e.target.value)} />
+          </div>
+          <div className="field">
+            <label>Описание</label>
+            <input className="input" placeholder="Что делает этот этап" value={newDesc} onChange={(e) => setNewDesc(e.target.value)} />
+          </div>
+          <div className="field">
+            <label>Базовый тип этапа</label>
+            <select value={newRole} onChange={(e) => setNewRole(e.target.value as AgentProfile['role'])}>
+              <option value="custom">Свой этап</option>
+              <option value="coder">Кодировщик (пишет с нуля)</option>
+              <option value="reviewer">Проверяющий (улучшает)</option>
+              <option value="fixer">Исправлятор (чинит ошибки)</option>
+            </select>
+          </div>
+          <div className="field">
+            <label>Провайдер</label>
+            <select value={newProvider} onChange={(e) => { setNewProvider(e.target.value); setNewModel(''); }}>
+              {settings.providers.map((p) => (
+                <option key={p.id} value={p.id}>{p.name}</option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label>Модель</label>
+            <select value={newModelValue} onChange={(e) => setNewModel(e.target.value)}>
+              {(newProvObj?.models || []).map((m) => (
+                <option key={m} value={m}>{m}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+        <div className="field" style={{ marginTop: 4 }}>
+          <label>Системная инструкция (промпт)</label>
+          <textarea value={newPrompt} onChange={(e) => setNewPrompt(e.target.value)} rows={3} />
+        </div>
+        <button className="btn primary" onClick={submitNewAgent} disabled={!newLabel.trim() || !onAddAgent} style={{ marginTop: 10 }}>
+          ➕ Добавить агента в цепочку
+        </button>
       </div>
 
       <div className="provider-card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
@@ -102,21 +180,34 @@ export default function AgentsPage(props: {
           </div>
         </div>
         <button className="btn primary" onClick={onAutoPickAll} disabled={anyPicking}>
-          {picking['__all'] ? 'Подбираем...' : '🔎 Подобрать всем троим'}
+          {picking['__all'] ? 'Подбираем...' : '🔎 Подобрать всем агентам'}
         </button>
       </div>
 
       {settings.agents.map((agent) => {
+        const key = agent.id || agent.role;
         const provider = settings.providers.find((p) => p.id === agent.provider) || settings.providers[0];
         const pill = statusPill(agent);
         const hasKey = providerHasKey(provider);
-        const isPicking = !!picking[agent.role] || agent.modelStatus === 'checking';
+        const isPicking = !!picking[key] || agent.modelStatus === 'checking';
         return (
-          <div className="agent-card" key={agent.role}>
+          <div className="agent-card" key={key}>
             <div className="agent-card-head">
-              <div>
-                <div className="agent-card-title">{agent.label}</div>
-                <div className="agent-card-desc">{agent.description}</div>
+              <div style={{ flex: 1, minWidth: 220 }}>
+                <input
+                  className="input"
+                  style={{ fontWeight: 650, marginBottom: 6, maxWidth: 340 }}
+                  value={agent.label}
+                  onChange={(e) => updateAgent(key, { label: e.target.value })}
+                  title="Название этапа"
+                />
+                <input
+                  className="input"
+                  style={{ maxWidth: 520 }}
+                  value={agent.description}
+                  onChange={(e) => updateAgent(key, { description: e.target.value })}
+                  title="Описание этапа"
+                />
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 8, flexWrap: 'wrap' }}>
                   <span className={`status-pill ${pill.cls}`}>{pill.label}</span>
                   <span className="small-muted" style={{ marginTop: 0 }}>{provider.name} · {agent.model}</span>
@@ -125,10 +216,15 @@ export default function AgentsPage(props: {
                   <div className="small-muted" style={{ marginTop: 6, maxWidth: 760 }}>{agent.modelStatusMessage}</div>
                 )}
               </div>
-              <label className="toggle" title="Включить этап">
-                <input type="checkbox" checked={agent.enabled} onChange={(e) => updateAgent(agent.role, { enabled: e.target.checked })} />
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                {agent.id && onDeleteAgent && (
+                  <button className="btn ghost" title="Удалить этого агента из цепочки" onClick={() => onDeleteAgent(key)}>🗑 Удалить</button>
+                )}
+                <label className="toggle" title="Включить этап">
+                <input type="checkbox" checked={agent.enabled} onChange={(e) => updateAgent(key, { enabled: e.target.checked })} />
                 <span className="toggle-slider" />
-              </label>
+                </label>
+              </div>
             </div>
 
             <div className="agent-grid">
@@ -139,7 +235,7 @@ export default function AgentsPage(props: {
                   onChange={(e) => {
                     const nextProvider = e.target.value as any;
                     const prov = settings.providers.find((p) => p.id === nextProvider);
-                    updateAgent(agent.role, { provider: nextProvider, model: prov?.models[0] || agent.model, modelStatus: 'unknown', modelStatusMessage: undefined, modelCheckedAt: undefined });
+                    updateAgent(key, { provider: nextProvider, model: prov?.models[0] || agent.model, modelStatus: 'unknown', modelStatusMessage: undefined, modelCheckedAt: undefined });
                   }}
                 >
                   {settings.providers.map((p) => (
@@ -149,7 +245,7 @@ export default function AgentsPage(props: {
               </div>
               <div className="field">
                 <label>Модель</label>
-                <select value={agent.model} onChange={(e) => updateAgent(agent.role, { model: e.target.value, modelStatus: 'unknown', modelStatusMessage: undefined, modelCheckedAt: undefined })}>
+                <select value={agent.model} onChange={(e) => updateAgent(key, { model: e.target.value, modelStatus: 'unknown', modelStatusMessage: undefined, modelCheckedAt: undefined })}>
                   {provider.models.map((m) => (
                     <option key={m} value={m}>{m}</option>
                   ))}
@@ -158,12 +254,12 @@ export default function AgentsPage(props: {
               </div>
               <div className="field">
                 <label>Температура ({agent.temperature})</label>
-                <TemperatureField value={agent.temperature} onChange={(v) => updateAgent(agent.role, { temperature: v })} />
+                <TemperatureField value={agent.temperature} onChange={(v) => updateAgent(key, { temperature: v })} />
               </div>
             </div>
 
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
-              <button className="btn" onClick={() => onAutoPickAgent(agent.role)} disabled={isPicking || anyPicking}>
+              <button className="btn" onClick={() => onAutoPickAgent(key)} disabled={isPicking || anyPicking}>
                 {isPicking ? '⏳ Проверяем модели...' : '🔎 Подобрать доступную модель'}
               </button>
               {!hasKey && (
@@ -180,7 +276,7 @@ export default function AgentsPage(props: {
 
             <div className="field">
               <label>Системная инструкция (промпт)</label>
-              <textarea value={agent.systemPrompt} onChange={(e) => updateAgent(agent.role, { systemPrompt: e.target.value })} />
+              <textarea value={agent.systemPrompt} onChange={(e) => updateAgent(key, { systemPrompt: e.target.value })} />
             </div>
           </div>
         );
