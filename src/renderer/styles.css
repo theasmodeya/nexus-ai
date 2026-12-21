@@ -1298,7 +1298,7 @@ body {
 .file-tab.active { box-shadow: inset 0 -2px 0 var(--accent, #7c8cff); }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
 /* Пустое состояние конвейера: три карточки этапов */
@@ -1375,7 +1375,7 @@ button, input, select, textarea, a {
   padding: 3px 12px 0; z-index: 4000; pointer-events: none;
 }
 .ny-bulb { width: 9px; height: 13px; border-radius: 45% 45% 60% 60%; animation: ny-twinkle 1.5s ease-in-out infinite alternate; }
-@keyframes ny-twinkle { from { opacity: 0.55; filter: brightness(0.75); } to { opacity: 1; filter: brightness(1.45); } }
+@keyframes ny-twinkle { from { opacity: 0.55; transform: scale(0.92); } to { opacity: 1; transform: scale(1.08); } }
 .ny-snow { inset: 0; overflow: hidden; z-index: 3900; pointer-events: none; }
 .ny-flake { position: absolute; top: -4%; color: #ffffff; text-shadow: 0 0 7px rgba(125, 211, 252, 0.95), 0 0 16px rgba(232, 121, 249, 0.5); animation-name: ny-fall; animation-timing-function: linear; animation-iteration-count: infinite; }
 @keyframes ny-fall { to { transform: translate3d(var(--ny-sway, 0px), 108vh, 0) rotate(320deg); } }

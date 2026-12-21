@@ -1,78 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
-import { oneLight, vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { Attachment, ChatSession, ReasoningEffort, TokenUsage } from '../types';
 import { MAX_ATTACHMENTS_PER_MESSAGE, filesToAttachments } from '../lib/attachments';
 import { REASONING_EFFORT_OPTIONS, normalizeReasoningEffort } from '../lib/reasoning';
 import EyeIndicator, { EyePhase } from './EyeIndicator';
+import Markdown from './Markdown';
+import { copyTextToClipboard } from '../lib/clipboard';
 import { startStickFollow } from '../lib/scrollFollow';
 
-export async function copyTextToClipboard(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    try {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      const ok = document.execCommand('copy');
-      ta.remove();
-      return ok;
-    } catch {
-      return false;
-    }
-  }
-}
-
-function CodeBlock(props: { children?: React.ReactNode; className?: string; light?: boolean }) {
-  const [copied, setCopied] = useState(false);
-  const code = String(props.children ?? '').replace(/\n$/, '');
-  const match = /language-(\w+)/.exec(props.className || '');
-  const inline = !match && !code.includes('\n');
-  if (inline) return <code className={props.className}>{props.children}</code>;
-  return (
-    <div className="code-block-wrap">
-      <button
-        className="copy-btn"
-        title="Скопировать код"
-        onClick={async () => {
-          const ok = await copyTextToClipboard(code);
-          if (ok) {
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1400);
-          }
-        }}
-      >
-        {copied ? '✓ Скопировано' : '⧉ Копировать'}
-      </button>
-      <SyntaxHighlighter style={(props.light ? oneLight : vscDarkPlus) as any} language={match?.[1] || 'text'} PreTag="div">
-        {code}
-      </SyntaxHighlighter>
-    </div>
-  );
-}
-
-function Markdown({ text, light }: { text: string; light?: boolean }) {
-  return (
-    <ReactMarkdown
-      remarkPlugins={[remarkGfm]}
-      components={{
-        code(props: any) {
-          return <CodeBlock className={props.className} light={light}>{props.children}</CodeBlock>;
-        },
-      }}
-    >
-      {text}
-    </ReactMarkdown>
-  );
-}
+export { copyTextToClipboard };
 
 export function formatUsage(u?: TokenUsage): string {
   if (!u) return '';

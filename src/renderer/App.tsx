@@ -29,10 +29,11 @@ import { MAX_ATTACHMENTS_PER_MESSAGE, filesToAttachments } from './lib/attachmen
 import { buildModelCandidates, classifyProbeError, findAvailableModel, providerHasKey, sendChat, summarizeProbeAttempts, testProvider, listModels, withUsageCost } from './lib/providers';
 import ChatView from './components/ChatView';
 import AgentView from './components/AgentView';
-import SettingsPage from './components/SettingsPage';
-import AgentsPage from './components/AgentsPage';
-import PluginsPage from './components/PluginsPage';
-import PhonePage from './components/PhonePage';
+// Вспомогательные страницы — ленивые чанки: не грузятся при старте чата.
+const SettingsPage = React.lazy(() => import('./components/SettingsPage'));
+const AgentsPage = React.lazy(() => import('./components/AgentsPage'));
+const PluginsPage = React.lazy(() => import('./components/PluginsPage'));
+const PhonePage = React.lazy(() => import('./components/PhonePage'));
 import AsciiEyeLoader from './components/AsciiEyeLoader';
 import NewYearDecor from './components/NewYearDecor';
 
@@ -2240,6 +2241,7 @@ export default function App() {
         {!effectiveCollapsed && <div className="resize-handle resize-handle-v" onMouseDown={startSidebarResize} title="Потяни, чтобы изменить ширину" />}
 
         <main className="content">
+          <React.Suspense fallback={<div style={{ padding: 24 }}><div className="skeleton-card" /><div className="skeleton-line" style={{ width: '70%' }} /><div className="skeleton-line" style={{ width: '85%' }} /></div>}>
           {page === 'settings' && (
             <SettingsPage
               settings={settings}
@@ -2375,6 +2377,7 @@ export default function App() {
               zenMode={zenMode}
             />
           )}
+          </React.Suspense>
         </main>
       </div>
 

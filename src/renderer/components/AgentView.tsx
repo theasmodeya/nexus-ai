@@ -1,8 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
-import { oneLight, vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import type * as monacoTypes from 'monaco-editor';
 import editorWorker from 'monaco-editor/editor/editor.worker.js?worker';
 import jsonWorker from 'monaco-editor/language/json/json.worker.js?worker';
@@ -30,30 +26,7 @@ import { Attachment, ChatSession, PipelineKind, PipelineRun, PipelineStageResult
 import { MAX_ATTACHMENTS_PER_MESSAGE, filesToAttachments } from '../lib/attachments';
 import { startStickFollow } from '../lib/scrollFollow';
 import { copyTextToClipboard, formatUsage } from './ChatView';
-
-function Markdown({ text, light }: { text: string; light?: boolean }) {
-  return (
-    <ReactMarkdown
-      remarkPlugins={[remarkGfm]}
-      components={{
-        code(props) {
-          const { children, className, ...rest } = props as any;
-          const match = /language-(\w+)/.exec(className || '');
-          const inline = !match && !String(children).includes('\n');
-          return !inline ? (
-            <SyntaxHighlighter style={(light ? oneLight : vscDarkPlus) as any} language={match?.[1] || 'text'} PreTag="div">
-              {String(children).replace(/\n$/, '')}
-            </SyntaxHighlighter>
-          ) : (
-            <code className={className} {...rest}>{children}</code>
-          );
-        },
-      }}
-    >
-      {text}
-    </ReactMarkdown>
-  );
-}
+import Markdown, { CodeBlock } from './Markdown';
 
 function MonacoCodeEditor(props: { value: string; language: string; theme?: string; fontSize?: number; onChange: (v: string) => void }) {
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -184,9 +157,7 @@ function StageCard({ stage, markdown, light }: { stage: PipelineStageResult; mar
             markdown ? (
               <div className="stage-markdown"><Markdown text={stage.output} light={light} /></div>
             ) : (
-              <SyntaxHighlighter style={(light ? oneLight : vscDarkPlus) as any} language={guessLang(stage.output)} PreTag="div" customStyle={{ margin: 0, borderRadius: 8, fontSize: 12 }}>
-                {stage.output}
-              </SyntaxHighlighter>
+              <CodeBlock light={light} language={guessLang(stage.output)} noCopy>{stage.output}</CodeBlock>
             )
           ) : (
             <div className="stage-empty">{markdown ? 'План пока не готов...' : 'Код пока не готов...'}</div>
