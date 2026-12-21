@@ -1,6 +1,7 @@
 import React from 'react';
 import { AgentProfile, AppSettings } from '../types';
 import { providerHasKey } from '../lib/providers';
+import { AGENT_PRESETS, agentCategories, presetToAgent } from '../lib/agentPresets';
 
 function statusPill(agent: AgentProfile): { cls: string; label: string } {
   const time = agent.modelCheckedAt ? new Date(agent.modelCheckedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
@@ -60,6 +61,8 @@ export default function AgentsPage(props: {
   settings: AppSettings;
   updateAgent: (key: string, patch: Partial<AgentProfile>) => void;
   onAddAgent?: (agent: AgentProfile) => void;
+  onAddAgents?: (agents: AgentProfile[]) => number;
+  onAutoPickForTask?: (task: string) => Promise<{ added: string[]; error?: string }>;
   onDeleteAgent?: (key: string) => void;
   onAutoPickAgent: (key: string) => void;
   onAutoPickAll: () => void;
@@ -67,7 +70,7 @@ export default function AgentsPage(props: {
   onToggleAutoCheck: (value: boolean) => void;
   onApplyPreset?: (kind: 'economy' | 'quality' | 'local') => void;
 }) {
-  const { settings, updateAgent, onAddAgent, onDeleteAgent, onAutoPickAgent, onAutoPickAll, picking, onToggleAutoCheck, onApplyPreset } = props;
+  const { settings, updateAgent, onAddAgent, onAddAgents, onAutoPickForTask, onDeleteAgent, onAutoPickAgent, onAutoPickAll, picking, onToggleAutoCheck, onApplyPreset } = props;
   const autoCheck = settings.autoCheckAgentsBeforeRun ?? true;
   const anyPicking = Object.values(picking).some(Boolean);
 
@@ -99,6 +102,42 @@ export default function AgentsPage(props: {
     });
     setNewLabel('');
     setNewDesc('');
+  }
+
+  // Каталог 24 агентов: выбор чекбоксами + навык автоподбора нейросетью
+  const [selectedSlugs, setSelectedSlugs] = React.useState<string[]>([]);
+  const [autoTask, setAutoTask] = React.useState('');
+  const [autoBusy, setAutoBusy] = React.useState(false);
+  const [autoResult, setAutoResult] = React.useState<string>('');
+
+  function isPresetAdded(slug: string): boolean {
+    return settings.agents.some((a) => a.id === `preset-${slug}`);
+  }
+
+  function togglePreset(slug: string) {
+    setSelectedSlugs((prev) => (prev.includes(slug) ? prev.filter((s) => s !== slug) : [...prev, slug]));
+  }
+
+  function addSelectedPresets() {
+    if (!onAddAgents || !selectedSlugs.length) return;
+    const list = AGENT_PRESETS
+      .filter((p) => selectedSlugs.includes(p.slug) && !isPresetAdded(p.slug))
+      .map((p) => presetToAgent(p, settings.activeChatModel.provider, settings.activeChatModel.model));
+    onAddAgents(list);
+    setSelectedSlugs([]);
+  }
+
+  async function runAutoPick() {
+    if (!onAutoPickForTask || !autoTask.trim() || autoBusy) return;
+    setAutoBusy(true);
+    setAutoResult('');
+    try {
+      const res = await onAutoPickForTask(autoTask);
+      setAutoResult(res.error ? `⚠️ ${res.error}` : `✨ Добавлено в цепочку: ${res.added.join(', ')}`);
+      if (!res.error) setAutoTask('');
+    } finally {
+      setAutoBusy(false);
+    }
   }
 
   return (
@@ -162,6 +201,46 @@ export default function AgentsPage(props: {
         </div>
         <button className="btn primary" onClick={submitNewAgent} disabled={!newLabel.trim() || !onAddAgent} style={{ marginTop: 10 }}>
           ➕ Добавить агента в цепочку
+        </button>
+      </div>
+
+      <div className="provider-card">
+        <div style={{ fontWeight: 650, marginBottom: 4 }}>🤖 Магазин агентов — 24 специалиста</div>
+        <div className="small-muted" style={{ marginTop: 0, marginBottom: 12 }}>Отметь нужных агентов чекбоксами и нажми «Добавить выбранных» — они встанут в конец цепочки со своей моделью (активной в чате), промпт можно поправить в карточке ниже.</div>
+
+        <div style={{ border: '1px solid var(--border-soft)', borderRadius: 12, padding: 12, marginBottom: 14, background: 'rgba(255,255,255,0.03)' }}>
+          <div style={{ fontWeight: 650, marginBottom: 4 }}>✨ Навык: нейросеть подберёт агентов сама</div>
+          <div className="small-muted" style={{ marginTop: 0, marginBottom: 8 }}>Опиши задачу — модель посмотрит каталог и возьмёт себе нужных специалистов (до 5), они добавятся в цепочку автоматически.</div>
+          <textarea
+            value={autoTask}
+            onChange={(e) => setAutoTask(e.target.value)}
+            placeholder="Например: напиши сайт-визитку кофейни с меню и формой брони, проверь код и добавь тесты"
+            rows={2}
+          />
+          <button className="btn primary" onClick={() => void runAutoPick()} disabled={autoBusy || !autoTask.trim() || !onAutoPickForTask} style={{ marginTop: 10 }}>
+            {autoBusy ? '⏳ Нейросеть выбирает агентов…' : '✨ Подобрать агентов нейросетью'}
+          </button>
+          {autoResult && <div className="small-muted" style={{ marginTop: 8 }}>{autoResult}</div>}
+        </div>
+
+        {agentCategories().map((cat) => (
+          <div key={cat} style={{ marginBottom: 12 }}>
+            <div className="small-muted" style={{ fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', marginBottom: 6 }}>{cat}</div>
+            {AGENT_PRESETS.filter((p) => p.category === cat).map((p) => {
+              const added = isPresetAdded(p.slug);
+              return (
+                <label key={p.slug} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 8px', borderRadius: 9, cursor: added ? 'default' : 'pointer', opacity: added ? 0.75 : 1 }}>
+                  <input type="checkbox" checked={added || selectedSlugs.includes(p.slug)} disabled={added} onChange={() => togglePreset(p.slug)} />
+                  <span style={{ fontWeight: 650, whiteSpace: 'nowrap' }}>{p.label}</span>
+                  <span className="small-muted" style={{ marginTop: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.description}</span>
+                  {added && <span className="status-pill ok" style={{ marginLeft: 'auto' }}>Добавлен</span>}
+                </label>
+              );
+            })}
+          </div>
+        ))}
+        <button className="btn primary" onClick={addSelectedPresets} disabled={!selectedSlugs.length || !onAddAgents} style={{ marginTop: 4 }}>
+          ➕ Добавить выбранных{selectedSlugs.length ? ` (${selectedSlugs.length})` : ''}
         </button>
       </div>
 

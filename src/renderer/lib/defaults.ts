@@ -337,6 +337,7 @@ export const DEFAULT_PLUGINS: PluginDef[] = [
         { id: 'agent-fact-checker', title: '🛡️ FactChecker (Проверка фактов)', prompt: 'Выступи в роли агента FactChecker: проверь утверждения на достоверность, логические ошибки и неточности.', target: 'any' },
         { id: 'agent-task-planner', title: '📋 TaskPlanner (Планировщик задач)', prompt: 'Выступи в роли агента TaskPlanner: разбей крупную цель на пошаговый план с приоритетами и критериями успеха.', target: 'any' },
         { id: 'agent-project-coordinator', title: '🏛️ ProjectCoordinator (Координатор)', prompt: 'Выступи в роли агента ProjectCoordinator: оцени риски проекта, зависимости задач и распредели шаги выполнения.', target: 'any' },
+        { id: 'agent-auto-pick-skill', title: '✨ Подобрать агентов под задачу', prompt: 'Ты — навык автоподбора агентов Onix. По моей задаче выбери из каталога (CodeWriter, CodeReviewer, BugFixer, Refactorer, TestGenerator, CopyWriter, Editor, Translator, Summarizer, SEOOptimizer, DataAnalyst, Researcher, FactChecker, TrendAnalyzer, EmailAssistant, ChatModerator, SupportAgent, SalesBot, ImageDescriber, VideoSummarizer, AudioTranscriber, TaskPlanner, ProjectCoordinator, TimeTracker) до 5 нужных агентов, объясни одним предложением зачем каждый, и покажи цепочку в порядке выполнения (стрелками). Моя задача: ', target: 'any' },
       ],
     },
   },

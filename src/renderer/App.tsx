@@ -23,6 +23,7 @@ import { readingDurationMs } from './lib/eyeReading';
 import { getChangelog } from './lib/changelog';
 import { DEFAULT_PLUGINS, DEFAULT_SETTINGS, LEGACY_AGENT_PROMPTS, createSession, uid } from './lib/defaults';
 import { getDemoResponse, runPipeline, detectLanguageAndFile, extractCode, parseMultiFileOutput, stageLabelFor } from './lib/pipeline';
+import { AGENT_PRESETS, agentCategories, presetToAgent } from './lib/agentPresets';
 import { collectPluginCommands, manifestToPluginDef, pluginHookEnabled } from './lib/plugins';
 import { computeLineDiff } from './lib/diff';
 import { MAX_ATTACHMENTS_PER_MESSAGE, filesToAttachments } from './lib/attachments';
@@ -1455,6 +1456,69 @@ export default function App() {
     setSettings((prev) => ({ ...prev, agents: [...prev.agents, agent] }));
   }
 
+  function handleAddAgents(list: AgentProfile[]): number {
+    let added = 0;
+    setSettings((prev) => {
+      const existing = new Set(prev.agents.map((a) => a.id || a.role));
+      const fresh = list.filter((a) => a.id && !existing.has(a.id));
+      added = fresh.length;
+      return fresh.length ? { ...prev, agents: [...prev.agents, ...fresh] } : prev;
+    });
+    return added;
+  }
+
+  // Навык «нейросеть берёт нужных агентов»: по описанию задачи модель сама
+  // выбирает подходящих специалистов из каталога и добавляет их в цепочку.
+  async function handleAutoPickAgentsForTask(taskText: string): Promise<{ added: string[]; error?: string }> {
+    const task = taskText.trim();
+    if (!task) return { added: [], error: 'Сначала опиши задачу.' };
+    const providers = settings.providers;
+    const activeProv = providers.find((p) => p.id === settings.activeChatModel.provider);
+    const provider = (activeProv && providerHasKey(activeProv) ? activeProv : providers.find((p) => providerHasKey(p))) || null;
+    if (!provider) return { added: [], error: 'Нет провайдера с API-ключом — вставь ключ в Настройках.' };
+    const model = provider.id === settings.activeChatModel.provider ? settings.activeChatModel.model : (provider.models[0] || '');
+    if (!model) return { added: [], error: `У провайдера ${provider.name} нет моделей.` };
+    const catalog = AGENT_PRESETS.map((p) => `${p.slug} — ${p.label}: ${p.description}`).join('\n');
+    try {
+      const reply = await sendChat({
+        provider,
+        model,
+        systemPrompt: 'Ты — подборщик AI-агентов. По задаче пользователя выбери специалистов из каталога, которые нужны для её выполнения по цепочке. Отвечай ТОЛЬКО JSON-массивом slug-ов из каталога, максимум 5, без пояснений.',
+        messages: [{
+          id: uid('m'),
+          role: 'user',
+          content: `Задача: ${task}\n\nКаталог агентов:\n${catalog}\n\nВерни JSON-массив slug-ов выбранных агентов.`,
+          createdAt: Date.now(),
+        }],
+        temperature: 0.2,
+        stream: false,
+      });
+      const text = String(reply || '');
+      let slugs: string[] = [];
+      const jsonMatch = text.match(/\[[\s\S]*?\]/);
+      if (jsonMatch) {
+        try {
+          const parsed = JSON.parse(jsonMatch[0]);
+          if (Array.isArray(parsed)) slugs = parsed.filter((x) => typeof x === 'string');
+        } catch {}
+      }
+      if (!slugs.length) {
+        slugs = AGENT_PRESETS.filter((p) => text.includes(p.slug)).map((p) => p.slug);
+      }
+      const picked = AGENT_PRESETS.filter((p) => slugs.includes(p.slug)).slice(0, 5);
+      if (!picked.length) return { added: [], error: 'Нейросеть не выбрала агентов. Попробуй описать задачу подробнее.' };
+      const existingIds = new Set(settings.agents.map((a) => a.id || a.role));
+      const toAdd = picked.map((p) => presetToAgent(p, provider.id, model));
+      const count = handleAddAgents(toAdd);
+      const labels = picked.filter((p) => !existingIds.has(`preset-${p.slug}`)).map((p) => p.label);
+      if (count === 0) return { added: [], error: 'Выбранные агенты уже добавлены в цепочку.' };
+      pushToast(`✨ Нейросеть подобрала агентов: ${labels.join(', ')}`, 'ok');
+      return { added: labels };
+    } catch (err: any) {
+      return { added: [], error: String(err?.message || err || 'Ошибка запроса к модели') };
+    }
+  }
+
   function handleDeleteAgent(key: string) {
     setSettings((prev) => {
       if (prev.agents.length <= 1) return prev;
@@ -2289,6 +2353,8 @@ export default function App() {
               updateAgent={updateAgent}
               onAutoPickAgent={handleAutoPickAgent}
               onAddAgent={handleAddAgent}
+              onAddAgents={handleAddAgents}
+              onAutoPickForTask={handleAutoPickAgentsForTask}
               onDeleteAgent={handleDeleteAgent}
               onAutoPickAll={handleAutoPickAll}
               picking={autoPicking}
