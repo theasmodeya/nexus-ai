@@ -234,6 +234,7 @@ export default function PluginsPage(props: {
           <div className="plugin-name">
             {p.name}
             {p.builtin ? <span className="plugin-tag">встроенный</span> : <span className="plugin-tag">пользовательский</span>}
+            {p.format === 'opencode-js' && <span className="plugin-tag">OpenCode JS</span>}
             {p.version && <span className="plugin-tag">v{p.version}</span>}
             {p.author && <span className="plugin-tag">{p.author}</span>}
           </div>
@@ -244,6 +245,7 @@ export default function PluginsPage(props: {
               {p.contributes?.hooks?.length ? `Хуки: ${p.contributes.hooks.join(', ')} · ` : ''}
               {p.contributes?.commands?.length ? `Команды: ${p.contributes.commands.length} · ` : ''}
               {p.contributes?.templates?.length ? `Шаблоны: ${p.contributes.templates.length} · ` : ''}
+              {p.contributes?.tools?.length ? `Инструменты: ${p.contributes.tools.join(', ')} · ` : ''}
               {p.path || ''}
             </div>
           )}
@@ -569,7 +571,7 @@ export default function PluginsPage(props: {
           <li><b>plugin.json</b> — манифест: id, имя, версия, описание, разрешения и что плагин добавляет (команды, шаблоны, хуки).</li>
           <li><b>Команды</b> появляются как быстрые примеры задач на пустом экране агента или чата, в зависимости от <code>target</code>.</li>
           <li><b>Хуки:</b> <code>onBeforeWriteFile</code> — форматирование финального кода; <code>onExport</code> — кнопка скачивания файла; <code>onTaskTemplates</code> — примеры задач.</li>
-          <li>Кодовые JS-плагины пока не поддерживаются — это следующий этап. Декларативные плагины не могут выполнить произвольный код.</li>
+          <li><b>OpenCode-стиль JS-плагины</b> тоже поддерживаются: папка с <code>index.js</code> (или одиночный <code>.js</code>-файл) в папке плагинов или установленный через каталог/выбор папки. Формат как в OpenCode v1: <code>{'export default async () => ({ command: {...}, "chat.message": async (input, output) => {...} })'}</code>. Команды таких плагинов доступны через slash-меню: введи <code>/</code> в начале поля чата или агента.</li>
         </ul>
       </div>
     </div>

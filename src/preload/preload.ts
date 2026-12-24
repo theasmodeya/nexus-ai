@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('nexus', {
     openUserFolder: () => ipcRenderer.invoke('plugins:openUserFolder'),
     installFromManifestUrl: (url: string, expectedId?: string, allowReplace?: boolean) => ipcRenderer.invoke('plugins:installFromManifestUrl', url, expectedId, allowReplace),
     installBundledExample: (name: string, allowReplace?: boolean) => ipcRenderer.invoke('plugins:installBundledExample', name, allowReplace),
+    runChatMessageHooks: (ids: string[], text: string) => ipcRenderer.invoke('plugins:runChatMessageHooks', ids, text),
     fetchCatalogIndex: (url: string) => ipcRenderer.invoke('plugins:fetchCatalogIndex', url),
     openExternal: (url: string) => ipcRenderer.invoke('plugins:openExternal', url),
   },

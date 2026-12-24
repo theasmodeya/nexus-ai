@@ -3,8 +3,8 @@
  * Записи с bundledExample / manifestUrl устанавливаются в один клик:
  * bundled — из папки plugins-examples внутри приложения,
  * manifestUrl — скачивается plugin.json и проходит валидацию в main-процессе.
- * Записи без способа установки — «идеи с GitHub»: OpenCode-плагины напрямую в Nexus не ставятся,
- * их можно адаптировать как декларативные pack'и.
+ * Записи без способа установки — «идеи с GitHub»: их можно адаптировать как декларативные
+ * pack'и; OpenCode-стиль JS-плагины (index.js без plugin.json) ставятся с v0.5.35.
  */
 export interface CatalogEntry {
   /** ожидаемый id плагина (совпадает с id в plugin.json) */
@@ -186,6 +186,16 @@ export const BUNDLED_CATALOG: CatalogEntry[] = [
     tags: ['handoff', 'summary', 'память'],
     bundledExample: 'session-handoff',
     ideaFrom: 'joshuadavidthomas/opencode-handoff (OpenCode)',
+  },
+  {
+    id: 'opencode-style',
+    name: 'OpenCode-стиль JS-плагин: пример 🧩',
+    description: 'Настоящий кодовый плагин в формате OpenCode (index.js, без plugin.json): slash-команды /review, /explain, /kratko, инструмент word-count и хук chat.message. Устанавливается одной кнопкой — образец для своих JS-плагинов.',
+    version: '1.0.0',
+    author: 'Onix Examples',
+    category: 'OpenCode JS',
+    tags: ['opencode', 'javascript', 'slash', 'хуки'],
+    bundledExample: 'opencode-style',
   },
   // --- Идеи с GitHub: напрямую в Nexus не ставятся (нужен JS/MCP), но подходят как референс для будущих адаптаций ---
   {

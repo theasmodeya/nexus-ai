@@ -14,6 +14,7 @@ export function manifestToPluginDef(raw: InstalledPluginRaw | DiscoveredPlugin, 
     author: typeof m.author === 'string' ? m.author : undefined,
     path: raw.path,
     permissions: Array.isArray(m.permissions) ? m.permissions.filter((p): p is string => typeof p === 'string') : undefined,
+    format: (m as any).format === 'opencode-js' ? 'opencode-js' : 'json',
     contributes: normalizeContributes(m.contributes),
     error: raw.error,
   };
@@ -24,13 +25,20 @@ export function normalizeContributes(raw: unknown): PluginDef['contributes'] {
   const c: any = raw as any;
   const commands: PluginCommand[] = Array.isArray(c.commands)
     ? c.commands
-        .filter((x: any) => x && typeof x.title === 'string' && typeof x.prompt === 'string')
-        .map((x: any, i: number) => ({
-          id: typeof x.id === 'string' ? x.id : `cmd-${i}`,
-          title: x.title,
-          prompt: x.prompt,
-          target: x.target === 'chat' || x.target === 'any' ? x.target : 'agent',
-        }))
+        .filter((x: any) => x && (typeof x.prompt === 'string' || typeof x.template === 'string' || (typeof x.title === 'string' && typeof x.description === 'string'))
+          && (typeof x.title === 'string' || typeof x.description === 'string' || typeof x.name === 'string' || typeof x.slash === 'string'))
+        .map((x: any, i: number) => {
+          const prompt = typeof x.prompt === 'string' ? x.prompt : typeof x.template === 'string' ? x.template : x.description;
+          const slashName = typeof x.slash === 'string' ? x.slash.replace(/^\//, '') : typeof x.name === 'string' ? x.name.replace(/^\//, '') : undefined;
+          return {
+            id: typeof x.id === 'string' ? x.id : `cmd-${i}`,
+            title: typeof x.title === 'string' && x.title.trim() ? x.title : typeof x.description === 'string' ? x.description : slashName || `cmd-${i}`,
+            prompt,
+            target: x.target === 'chat' || x.target === 'any' ? x.target : 'agent',
+            ...(slashName ? { slash: slashName } : {}),
+            ...(typeof x.description === 'string' ? { description: x.description } : {}),
+          };
+        })
     : [];
   const templates: PluginTemplate[] = Array.isArray(c.templates)
     ? c.templates
@@ -43,8 +51,9 @@ export function normalizeContributes(raw: unknown): PluginDef['contributes'] {
         }))
     : [];
   const hooks: string[] = Array.isArray(c.hooks) ? c.hooks.filter((h: any) => typeof h === 'string') : [];
-  if (!commands.length && !templates.length && !hooks.length) return undefined;
-  return { commands, templates, hooks };
+  const tools: string[] = Array.isArray(c.tools) ? c.tools.filter((t: any) => typeof t === 'string') : [];
+  if (!commands.length && !templates.length && !hooks.length && !tools.length) return undefined;
+  return { commands, templates, hooks, ...(tools.length ? { tools } : {}) };
 }
 
 export function getEnabledPlugins(plugins: PluginDef[]): PluginDef[] {

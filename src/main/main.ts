@@ -13,6 +13,7 @@ import {
   setPhoneInterval,
   stopPhoneServer,
 } from './phoneServer';
+import { findCodeEntry, loadCodePlugin, runChatMessageHooks } from './opencodePlugins';
 
 const isDev = !app.isPackaged;
 
@@ -102,8 +103,20 @@ function readPluginFolder(dir: string): FoundPlugin {
   }
 }
 
-function scanForPlugins(root: string, maxDepth: number, results: FoundPlugin[], state: { visited: number }) {
-  const walk = (dir: string, depth: number) => {
+/** Папка/файл плагина: сначала plugin.json, иначе OpenCode-стиль кодовый плагин (.js/.cjs/.mjs). */
+async function resolveFolderPlugin(target: string): Promise<FoundPlugin | null> {
+  const dirIsFile = (() => { try { return fs.statSync(target).isFile(); } catch { return false; } })();
+  if (!dirIsFile && fs.existsSync(path.join(target, 'plugin.json'))) return readPluginFolder(target);
+  const entry = findCodeEntry(target);
+  if (entry) {
+    const loaded = await loadCodePlugin(target);
+    return { path: target, manifest: loaded.manifest, error: loaded.error };
+  }
+  return null;
+}
+
+async function scanForPlugins(root: string, maxDepth: number, results: FoundPlugin[], state: { visited: number }) {
+  const walk = async (dir: string, depth: number): Promise<void> => {
     if (results.length >= 200 || state.visited > 8000) return;
     state.visited++;
     let entries: fs.Dirent[];
@@ -112,19 +125,20 @@ function scanForPlugins(root: string, maxDepth: number, results: FoundPlugin[], 
     } catch {
       return;
     }
-    if (entries.some((e) => e.isFile() && e.name === 'plugin.json')) {
-      results.push(readPluginFolder(dir));
+    if (entries.some((e) => e.isFile() && e.name === 'plugin.json') || findCodeEntry(dir)) {
+      const found = await resolveFolderPlugin(dir);
+      if (found) results.push(found);
       return; // внутрь плагина не спускаемся
     }
     if (depth >= maxDepth) return;
     for (const entry of entries) {
       if (!entry.isDirectory()) continue;
       if (PLUGIN_SKIP_DIRS.has(entry.name) || entry.name.startsWith('.')) continue;
-      walk(path.join(dir, entry.name), depth + 1);
+      await walk(path.join(dir, entry.name), depth + 1);
       if (results.length >= 200 || state.visited > 8000) return;
     }
   };
-  walk(root, 0);
+  await walk(root, 0);
 }
 
 function defaultDiscoverRoots(): string[] {
@@ -141,31 +155,40 @@ function defaultDiscoverRoots(): string[] {
   return roots;
 }
 
-function listInstalledPluginsRaw(): FoundPlugin[] {
+async function listInstalledPluginsRaw(): Promise<FoundPlugin[]> {
   const dir = getUserPluginsDir();
   const out: FoundPlugin[] = [];
   try {
     if (!fs.existsSync(dir)) return out;
     const entries = fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
     for (const entry of entries) {
-      if (!entry.isDirectory()) continue;
-      const folder = path.join(dir, entry.name);
-      if (fs.existsSync(path.join(folder, 'plugin.json'))) out.push(readPluginFolder(folder));
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (fs.existsSync(path.join(full, 'plugin.json')) || findCodeEntry(full)) {
+          const found = await resolveFolderPlugin(full);
+          if (found) out.push(found);
+        }
+      } else if (entry.isFile() && /\.(js|cjs|mjs)$/i.test(entry.name) && !entry.name.startsWith('.')) {
+        // одиночный OpenCode-стиль файл прямо в папке плагинов (как .opencode/plugins/*.js)
+        const found = await resolveFolderPlugin(full);
+        if (found) out.push(found);
+      }
     }
   } catch {}
   return out;
 }
 
-function installPluginFromFolder(srcPath: string, allowReplace = false): { ok: boolean; path?: string; manifest?: any; error?: string } {
+async function installPluginFromFolder(srcPath: string, allowReplace = false): Promise<{ ok: boolean; path?: string; manifest?: any; error?: string }> {
   try {
     const src = path.resolve(srcPath);
-    const manifestPath = path.join(src, 'plugin.json');
-    if (!fs.existsSync(manifestPath) || !fs.statSync(src).isDirectory()) {
-      return { ok: false, error: 'В выбранной папке нет plugin.json' };
+    if (!fs.existsSync(src)) return { ok: false, error: 'Путь не существует' };
+    const srcIsFile = fs.statSync(src).isFile();
+    const found = await resolveFolderPlugin(src);
+    if (!found?.manifest && !found) {
+      return { ok: false, error: srcIsFile ? 'Файл должен быть .js/.cjs/.mjs OpenCode-плагином' : 'В выбранной папке нет ни plugin.json, ни OpenCode JS-плагина (index.js/plugin.js/server.js)' };
     }
-    const found = readPluginFolder(src);
-    if (!found.manifest) return { ok: false, error: found.error || 'Некорректный манифест' };
-    const id = String(found.manifest.id || '').trim();
+    if (!found!.manifest) return { ok: false, error: found!.error || 'Некорректный манифест' };
+    const id = String(found!.manifest.id || '').trim();
     if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(id) || id.includes('..')) {
       return { ok: false, error: `Некорректный id плагина: "${id}"` };
     }
@@ -180,19 +203,26 @@ function installPluginFromFolder(srcPath: string, allowReplace = false): { ok: b
       fs.rmSync(dest, { recursive: true, force: true });
     }
     fs.mkdirSync(destRoot, { recursive: true });
-    fs.cpSync(src, dest, {
-      recursive: true,
-      filter: (source) => {
-        const base = path.basename(source);
-        if (PLUGIN_SKIP_DIRS.has(base)) return false;
-        try {
-          const st = fs.statSync(source);
-          if (st.isFile() && st.size > 5 * 1024 * 1024) return false;
-        } catch {}
-        return true;
-      },
-    });
-    return { ok: true, path: dest, manifest: found.manifest };
+    if (srcIsFile) {
+      fs.mkdirSync(dest, { recursive: true });
+      fs.copyFileSync(src, path.join(dest, path.basename(src)));
+    } else {
+      fs.cpSync(src, dest, {
+        recursive: true,
+        filter: (source) => {
+          const base = path.basename(source);
+          if (PLUGIN_SKIP_DIRS.has(base)) return false;
+          try {
+            const st = fs.statSync(source);
+            if (st.isFile() && st.size > 5 * 1024 * 1024) return false;
+          } catch {}
+          return true;
+        },
+      });
+    }
+    // перечитываем уже из установленной папки — там storage пишется рядом с плагином
+    const installed = await resolveFolderPlugin(dest);
+    return { ok: true, path: dest, manifest: installed?.manifest ?? found!.manifest, ...(installed?.error ? { error: installed.error } : {}) };
   } catch (e: any) {
     return { ok: false, error: String(e?.message || e) };
   }
@@ -250,7 +280,7 @@ async function fetchTextCapped(urlStr: string, maxBytes = 512 * 1024): Promise<{
 }
 
 /** Установка плагина из текста plugin.json: валидация → staging-папка → обычная установка → чистка. */
-function installPluginFromManifestText(text: string, expectedId?: string, allowReplace = false): { ok: boolean; path?: string; manifest?: any; error?: string } {
+async function installPluginFromManifestText(text: string, expectedId?: string, allowReplace = false): Promise<{ ok: boolean; path?: string; manifest?: any; error?: string }> {
   try {
     if (!text || text.length > 512 * 1024) return { ok: false, error: 'Манифест отсутствует или слишком большой' };
     let manifest: any;
@@ -270,7 +300,7 @@ function installPluginFromManifestText(text: string, expectedId?: string, allowR
     fs.mkdirSync(staging, { recursive: true });
     try {
       fs.writeFileSync(path.join(staging, 'plugin.json'), text, 'utf-8');
-      return installPluginFromFolder(staging, allowReplace);
+      return await installPluginFromFolder(staging, allowReplace);
     } finally {
       try { fs.rmSync(staging, { recursive: true, force: true }); } catch {}
       try { fs.rmdirSync(stagingRoot); } catch {}
@@ -287,19 +317,24 @@ async function installPluginFromManifestUrl(urlStr: string, expectedId?: string,
 }
 
 /** Встроенный пример из plugins-examples внутри приложения (работает и в собранной версии). */
-function installBundledExample(nameRaw: string, allowReplace = false): { ok: boolean; path?: string; manifest?: any; error?: string } {
+async function installBundledExample(nameRaw: string, allowReplace = false): Promise<{ ok: boolean; path?: string; manifest?: any; error?: string }> {
   const name = String(nameRaw || '').trim();
   if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) return { ok: false, error: 'Некорректное имя примера плагина' };
-  const candidates = [
-    path.join(app.getAppPath(), 'plugins-examples', name, 'plugin.json'),
-    path.join(process.cwd(), 'plugins-examples', name, 'plugin.json'),
-    path.join(__dirname, '..', '..', 'plugins-examples', name, 'plugin.json'),
+  const folderCandidates = [
+    path.join(app.getAppPath(), 'plugins-examples', name),
+    path.join(process.cwd(), 'plugins-examples', name),
+    path.join(__dirname, '..', '..', 'plugins-examples', name),
   ];
-  for (const p of candidates) {
+  for (const dir of folderCandidates) {
     try {
-      if (fs.existsSync(p)) {
-        const text = fs.readFileSync(p, 'utf-8');
+      if (!fs.existsSync(dir)) continue;
+      const manifestPath = path.join(dir, 'plugin.json');
+      if (fs.existsSync(manifestPath)) {
+        const text = fs.readFileSync(manifestPath, 'utf-8');
         return installPluginFromManifestText(text, name, allowReplace);
+      }
+      if (findCodeEntry(dir)) {
+        return installPluginFromFolder(dir, allowReplace);
       }
     } catch {}
   }
@@ -897,13 +932,13 @@ app.whenReady().then(() => {
   handleTrusted('store:getAll', () => readStore());
   handleTrusted('app:version', () => app.getVersion());
 
-  handleTrusted('plugins:discover', (_e, roots?: string[]) => {
+  handleTrusted('plugins:discover', async (_e, roots?: string[]) => {
     const useRoots = Array.isArray(roots) && roots.length ? roots : defaultDiscoverRoots();
     const results: FoundPlugin[] = [];
     const state = { visited: 0 };
     for (const root of useRoots) {
       if (!root || !fs.existsSync(root)) continue;
-      scanForPlugins(path.resolve(root), 3, results, state);
+      await scanForPlugins(path.resolve(root), 3, results, state);
     }
     // дедуп по пути
     const seen = new Set<string>();
@@ -915,6 +950,7 @@ app.whenReady().then(() => {
     });
   });
   handleTrusted('plugins:listInstalled', () => listInstalledPluginsRaw());
+  handleTrusted('plugins:runChatMessageHooks', (_e, ids: string[], text: string) => runChatMessageHooks(Array.isArray(ids) ? ids : [], String(text || '')));
   handleTrusted('plugins:install', (_e, srcPath: string) => installPluginFromFolder(srcPath));
   handleTrusted('plugins:pickFolder', async () => {
     const res = await dialog.showOpenDialog({ properties: ['openDirectory'] });

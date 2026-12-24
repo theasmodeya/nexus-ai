@@ -279,7 +279,7 @@ export default function AgentView(props: {
   terminalLines: string[];
   onExport: () => void;
   exportEnabled: boolean;
-  pluginCommands?: { id: string; title: string; prompt: string }[];
+  pluginCommands?: { id: string; title: string; prompt: string; slash?: string; description?: string }[];
   onOpenAgents: () => void;
 }) {
   const { session, agentInput, setAgentInput, pipelineMode, onPipelineModeChange, onRun, onStopPipeline, busy, runs, openFiles, activeFile, selectedFileName, setSelectedFileName, terminalLines, onExport, exportEnabled, pluginCommands, onOpenAgents, projectRoot, projectFiles, onPickProject, onOpenProjectFile, onEditorChange, onRunFile, attachments, onAttachmentsChange, onImplementPlan, lastBackup, onRollback, gitEntries, gitIsRepo, onRefreshGit, onGitFileClick, gitDraft, onGitDraftChange, onGitCommit, onGitGenerateMessage, onSearchProject, theme, editorFontSize, zenMode, onCloseFile } = props;
@@ -355,6 +355,15 @@ export default function AgentView(props: {
     }
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
+      // Slash-меню открыто: Enter подставляет первую подходящую команду вместо запуска конвейера
+      if (agentInput.startsWith('/') && !agentInput.includes('\n')) {
+        const q = agentInput.slice(1).toLowerCase();
+        const first = (pluginCommands || []).find((c) => {
+          const name = (c.slash || c.id).toLowerCase();
+          return !q || name.includes(q) || c.title.toLowerCase().includes(q) || (c.description || '').toLowerCase().includes(q);
+        });
+        if (first) { setAgentInput(first.prompt); return; }
+      }
       if (!busy) onRun();
     }
   }
@@ -430,6 +439,21 @@ export default function AgentView(props: {
     const idx = agentInput.lastIndexOf('@');
     if (idx < 0) return;
     setAgentInput(agentInput.slice(0, idx) + '@' + rel + ' ');
+  }
+
+  // OpenCode-стиль slash-меню: «/запрос» в самом начале поля показывает команды плагинов (как /mcps в OpenCode).
+  const slashQuery = agentInput.startsWith('/') && !agentInput.includes('\n') ? agentInput.slice(1).toLowerCase() : null;
+  const slashCandidates = slashQuery === null
+    ? []
+    : (pluginCommands || [])
+        .filter((c) => {
+          const name = (c.slash || c.id).toLowerCase();
+          return !slashQuery || name.includes(slashQuery) || c.title.toLowerCase().includes(slashQuery) || (c.description || '').toLowerCase().includes(slashQuery);
+        })
+        .slice(0, 8);
+
+  function pickSlashCommand(prompt: string) {
+    setAgentInput(prompt);
   }
 
   async function addAgentFiles(files: FileList | File[] | null) {
@@ -685,6 +709,17 @@ export default function AgentView(props: {
                   📄 {f.path}
                 </button>
               ))}
+            </div>
+          )}
+          {slashQuery !== null && (
+            <div className="mention-dropdown slash-dropdown">
+              {slashCandidates.length ? slashCandidates.map((c) => (
+                <button key={c.id} type="button" className="mention-item" onMouseDown={(e) => { e.preventDefault(); pickSlashCommand(c.prompt); }}>
+                  /{c.slash || c.id} — {c.description || c.title}
+                </button>
+              )) : (
+                <div className="mention-item">Нет совпадений</div>
+              )}
             </div>
           )}
           <div className="agent-composer-row-top">

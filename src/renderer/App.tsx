@@ -654,8 +654,18 @@ export default function App() {
   async function handleSendChat(overrideText?: string, overrideHistory?: Message[], overrideAttachments?: Attachment[]) {
     // Защита: если сюда случайно прилетел параметр события клика (кнопка без обёртки) — не падаем, берём текст из поля.
     const hasOverride = typeof overrideText === 'string';
-    const text = (hasOverride ? (overrideText as string) : input).trim();
+    let text = (hasOverride ? (overrideText as string) : input).trim();
     if (!text || isGenerating) return;
+    // OpenCode-стиль JS-плагины: хук chat.message может изменить текст перед отправкой
+    try {
+      const hookIds = settings.plugins.filter((p) => p.enabled && !p.error && p.format === 'opencode-js' && (p.contributes?.hooks || []).includes('chat.message')).map((p) => p.id);
+      const runHooks = window.nexus?.plugins?.runChatMessageHooks;
+      if (hookIds.length && runHooks) {
+        const r = await runHooks(hookIds, text);
+        if (r && typeof r.text === 'string' && r.text.trim()) text = r.text.trim();
+      }
+    } catch {}
+    if (!text) return;
     let session = activeSession;
     if (!session || session.mode !== 'chat') {
       session = ensureSessionForMode('chat');

@@ -43,7 +43,7 @@ export default function ChatView(props: {
   onStop: () => void;
   noKey: boolean;
   providerName: string;
-  pluginCommands?: { id: string; title: string; prompt: string }[];
+  pluginCommands?: { id: string; title: string; prompt: string; slash?: string; description?: string }[];
   attachments?: Attachment[];
   onAttachmentsChange?: (atts: Attachment[]) => void;
   compareOn?: boolean;
@@ -318,6 +318,15 @@ export default function ChatView(props: {
     }
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
+      // Slash-меню открыто: Enter подставляет первую подходящую команду вместо отправки «/…»
+      if (input.startsWith('/') && !input.includes('\n')) {
+        const q = input.slice(1).toLowerCase();
+        const first = (pluginCommands || []).find((c) => {
+          const name = (c.slash || c.id).toLowerCase();
+          return !q || name.includes(q) || c.title.toLowerCase().includes(q) || (c.description || '').toLowerCase().includes(q);
+        });
+        if (first) { setInput(first.prompt); taRef.current?.focus(); return; }
+      }
       onSend();
     }
   }
@@ -415,6 +424,22 @@ export default function ChatView(props: {
       .map((c) => ({ title: c.title, prompt: c.prompt, icon: c.id === 'beta-learning-pipeline' ? '🧠' : '🧩' })),
     { title: 'Калькулятор на C++', prompt: 'Напиши калькулятор на C++', icon: '🧮' },
   ];
+
+  // OpenCode-стиль slash-меню: «/запрос» в самом начале поля показывает команды плагинов (как /mcps в OpenCode).
+  const slashQuery = input.startsWith('/') && !input.includes('\n') ? input.slice(1).toLowerCase() : null;
+  const slashCandidates = slashQuery === null
+    ? []
+    : (pluginCommands || [])
+        .filter((c) => {
+          const name = (c.slash || c.id).toLowerCase();
+          return !slashQuery || name.includes(slashQuery) || c.title.toLowerCase().includes(slashQuery) || (c.description || '').toLowerCase().includes(slashQuery);
+        })
+        .slice(0, 8);
+
+  function pickSlashCommand(prompt: string) {
+    setInput(prompt);
+    taRef.current?.focus();
+  }
 
   const hasCompare = !!compareOn;
 
@@ -686,6 +711,17 @@ export default function ChatView(props: {
               </span>
             ))}
           </div>
+          {slashQuery !== null && (
+            <div className="mention-dropdown slash-dropdown">
+              {slashCandidates.length ? slashCandidates.map((c) => (
+                <button key={c.id} type="button" className="mention-item" onMouseDown={(e) => { e.preventDefault(); pickSlashCommand(c.prompt); }}>
+                  /{c.slash || c.id} — {c.description || c.title}
+                </button>
+              )) : (
+                <div className="mention-item">Нет совпадений</div>
+              )}
+            </div>
+          )}
           <div className="composer-row">
             <input ref={fileRef} type="file" accept="image/*,.txt,.log,.md,.json,.yaml,.yml,.csv" multiple hidden onChange={(e) => { void addFiles(e.target.files); e.target.value = ''; }} />
             <button type="button" className="send-btn ghost-btn" title="Прикрепить картинку" onClick={() => fileRef.current?.click()}>📎</button>
@@ -713,7 +749,7 @@ export default function ChatView(props: {
             {voiceError ? (
               <span className="voice-error-text">🎤 {voiceError}</span>
             ) : (
-              <span>Enter — отправить · Shift+Enter — новая строка · Ctrl+K — команды · Ctrl+F — поиск по чату{listening ? ' · 🎤 слушаю…' : ''}</span>
+              <span>Enter — отправить · Shift+Enter — новая строка · Ctrl+K — команды · Ctrl+F — поиск по чату · / — команды плагинов{listening ? ' · 🎤 слушаю…' : ''}</span>
             )}
             <span>{noKey ? 'Демо-режим (без ключа)' : providerName}</span>
           </div>

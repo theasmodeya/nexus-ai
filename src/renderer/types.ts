@@ -143,6 +143,9 @@ export interface PluginCommand {
   prompt: string;
   /** where the command chip is shown; default: agent */
   target?: 'agent' | 'chat' | 'any';
+  /** OpenCode-стиль кодовых плагинов: имя для slash-меню `/name` */
+  slash?: string;
+  description?: string;
 }
 
 export interface PluginTemplate {
@@ -156,6 +159,8 @@ export interface PluginContributes {
   commands?: PluginCommand[];
   templates?: PluginTemplate[];
   hooks?: string[];
+  /** инструменты OpenCode-стиль плагинов (имена tool-хуков) */
+  tools?: string[];
 }
 
 export type PluginSource = 'builtin' | 'user';
@@ -172,6 +177,8 @@ export interface PluginDef {
   path?: string;
   permissions?: string[];
   contributes?: PluginContributes;
+  /** формат: декларативный plugin.json или OpenCode-стиль JS-модуль */
+  format?: 'json' | 'opencode-js';
   error?: string;
   /** исходная папка на диске, откуда плагин был установлен (для кнопки «Обновить») */
   sourcePath?: string;
@@ -278,6 +285,7 @@ declare global {
         openUserFolder: () => Promise<boolean>;
         installFromManifestUrl: (url: string, expectedId?: string, allowReplace?: boolean) => Promise<{ ok: boolean; path?: string; manifest?: PluginManifestRaw | null; error?: string }>;
         installBundledExample: (name: string, allowReplace?: boolean) => Promise<{ ok: boolean; path?: string; manifest?: PluginManifestRaw | null; error?: string }>;
+        runChatMessageHooks: (ids: string[], text: string) => Promise<{ ok: boolean; text: string; error?: string }>;
         fetchCatalogIndex: (url: string) => Promise<{ ok: boolean; entries?: unknown[]; error?: string }>;
         openExternal: (url: string) => Promise<boolean>;
       };
