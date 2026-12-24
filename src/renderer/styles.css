@@ -1477,10 +1477,10 @@ button, input, select, textarea, a {
 @keyframes nx-fade-in { from { opacity: 0; } to { opacity: 1; } }
 .app { animation: nx-fade-in 0.45s ease both; }
 
-/* Нативные выпадающие списки: пункты читаемы в обеих темах (color-scheme выше + явные option) */
- option { background-color: #141824; color: #f2f4f7; }
-[data-theme="light"] option { background-color: #ffffff; color: #17202e; }
-option:checked { background-color: #4f46e5; color: #ffffff; }
+/* Нативные выпадающие списки: всплывающий список Windows всегда белый и игнорирует
+   фон пунктов, поэтому текст везде чёрный на белом — иначе белый на белом не читается */
+option, select option { background-color: #ffffff; color: #111318; }
+option:checked { background-color: #ffffff; color: #111318; }
 
 /* Телефон: код из 5 квадратиков (как в Telegram), QR и сессии устройств */
 .phone-connect-card { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; padding: 20px; }
@@ -1553,10 +1553,10 @@ option:checked { background-color: #4f46e5; color: #ffffff; }
   position: relative;
   z-index: 1;
 }
-/* Раскрытый список селекта остаётся читаемым (закрытый селект прозрачный выше). */
+/* Раскрытый список селекта: тот же белый список Windows — чёрный текст на белом. */
 .chat-topbar select option {
-  background: #12161f;
-  color: #dfe5f0;
+  background: #ffffff;
+  color: #111318;
 }
 
 /* Вся верхняя полоса прозрачная: фон один с окном, глаз не перекрывается. */
