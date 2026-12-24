@@ -10,6 +10,31 @@ import { startStickFollow } from '../lib/scrollFollow';
 
 export { copyTextToClipboard };
 
+// Живой статус генерации вместо трёх точек: работает всегда, пока идёт стрим —
+// фаза, какая модель используется, прошло времени и примерно сколько токенов уже получено.
+export function LiveStatus(props: { phase?: string; modelLabel?: string; startedAt?: number; chars?: number }) {
+  const startRef = useRef(props.startedAt ?? Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(id);
+  }, []);
+  const elapsedMs = Math.max(0, now - startRef.current);
+  const secs = Math.floor(elapsedMs / 1000);
+  const elapsed = secs < 60 ? `${secs} с` : `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+  const parts = ['Работает'];
+  if (props.phase) parts.push(props.phase);
+  if (props.modelLabel) parts.push(props.modelLabel);
+  parts.push(elapsed);
+  if (props.chars && props.chars > 0) parts.push(`~${Math.max(1, Math.round(props.chars / 3)).toLocaleString('ru-RU')} токенов`);
+  return (
+    <div className="live-status" role="status" aria-live="polite">
+      <span className="live-status-dot" />
+      <span>{parts.join(' · ')}</span>
+    </div>
+  );
+}
+
 export function formatUsage(u?: TokenUsage): string {
   if (!u) return '';
   const parts: string[] = [];
@@ -452,9 +477,10 @@ export default function ChatView(props: {
           <span className="compare-model">{side.modelLabel}</span>
         </div>
         <div className="compare-panel-body msg-bubble">
-          {side.loading && !side.text ? (
-            <div className="typing-indicator"><span /><span /><span /></div>
-          ) : side.error ? (
+          {side.loading && (
+            <LiveStatus phase={side.text ? 'пишет ответ' : 'ждёт ответ модели'} modelLabel={side.modelLabel} chars={side.text.length} />
+          )}
+          {!side.text && side.loading ? null : side.error ? (
             <div style={{ color: '#f2a0a0' }}>Ошибка: {side.error}</div>
           ) : side.text ? (
             <Markdown light={props.theme === 'light'} text={side.text} />
@@ -599,7 +625,7 @@ export default function ChatView(props: {
               </div>
             </div>
           ) : (
-            session.messages.map((m) => (
+            session.messages.map((m, idx) => (
               <div key={m.id} className={`msg ${m.role === 'user' ? 'user' : 'assistant'}`}>
                 <div className="msg-avatar">{m.role === 'user' ? 'Вы' : 'N'}</div>
                 <div className="msg-bubble">
@@ -634,10 +660,22 @@ export default function ChatView(props: {
                         </>
                       )}
                     </>
-                  ) : m.content ? (
-                    <Markdown light={props.theme === 'light'} text={m.content} />
                   ) : (
-                    <div className="typing-indicator"><span /><span /><span /></div>
+                    <>
+                      {isGenerating && idx === session.messages.length - 1 && (
+                        <LiveStatus
+                          phase={m.content ? 'пишет ответ' : eyePhase === 'reading' ? 'читает сообщение' : 'ждёт ответ модели'}
+                          modelLabel={m.model || currentModelLabel}
+                          startedAt={m.createdAt}
+                          chars={m.content.length}
+                        />
+                      )}
+                      {m.content ? (
+                        <Markdown light={props.theme === 'light'} text={m.content} />
+                      ) : !isGenerating ? (
+                        <div style={{ color: 'var(--text-dim)' }}>Пустой ответ</div>
+                      ) : null}
+                    </>
                   )}
                   {m.role === 'assistant' && (m.model || m.usage) && (
                     <div className="msg-model">

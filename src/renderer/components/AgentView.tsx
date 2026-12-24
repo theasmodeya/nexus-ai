@@ -25,7 +25,7 @@ if (typeof window !== 'undefined') {
 import { Attachment, ChatSession, PipelineKind, PipelineRun, PipelineStageResult, ProjectFileEntry } from '../types';
 import { MAX_ATTACHMENTS_PER_MESSAGE, filesToAttachments } from '../lib/attachments';
 import { startStickFollow } from '../lib/scrollFollow';
-import { copyTextToClipboard, formatUsage } from './ChatView';
+import { copyTextToClipboard, formatUsage, LiveStatus } from './ChatView';
 import Markdown, { CodeBlock } from './Markdown';
 
 function MonacoCodeEditor(props: { value: string; language: string; theme?: string; fontSize?: number; onChange: (v: string) => void }) {
@@ -654,7 +654,7 @@ export default function AgentView(props: {
             </div>
           ) : (
             <div className="chat-messages-inner">
-              {session.messages.map((m) => (
+              {session.messages.map((m, idx) => (
                 <div key={m.id} className={`msg ${m.role === 'user' ? 'user' : 'assistant'}`}>
                   <div className="msg-avatar">{m.role === 'user' ? 'Вы' : 'N'}</div>
                   <div className="msg-bubble">
@@ -669,10 +669,22 @@ export default function AgentView(props: {
                         )}
                         <div>{m.content}</div>
                       </>
-                    ) : m.content ? (
-                      <Markdown text={m.content} light={theme === 'light'} />
                     ) : (
-                      <div className="typing-indicator"><span /><span /><span /></div>
+                      <>
+                        {busy && idx === session.messages.length - 1 && (
+                          <LiveStatus
+                            phase={m.content ? 'пишет ответ' : 'ждёт ответ модели'}
+                            modelLabel={m.model}
+                            startedAt={m.createdAt}
+                            chars={m.content.length}
+                          />
+                        )}
+                        {m.content ? (
+                          <Markdown text={m.content} light={theme === 'light'} />
+                        ) : !busy ? (
+                          <div style={{ color: 'var(--text-dim)' }}>Пустой ответ</div>
+                        ) : null}
+                      </>
                     )}
                     {m.role === 'assistant' && (m.model || m.usage) && (
                       <div className="msg-model">
