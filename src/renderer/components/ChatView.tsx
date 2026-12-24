@@ -544,10 +544,6 @@ export default function ChatView(props: {
   return (
     <div className="chat-layout">
       {topbarSlot ? createPortal(topbarContent, topbarSlot) : topbarContent}
-      {chatModelStatusMessage && (
-        <div className="small-muted" style={{ padding: '0 24px 2px', maxWidth: 1100, margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>{chatModelStatusMessage}</div>
-      )}
-
       {findOpen && (
         <div className="chat-find-bar">
           <span>🔎</span>
@@ -783,14 +779,11 @@ export default function ChatView(props: {
               )}
             </div>
           </div>
-          <div className={`composer-hint ${composerFocused || !!voiceError ? 'focused' : ''}`}>
-            {voiceError ? (
+          {voiceError && (
+            <div className="composer-hint focused">
               <span className="voice-error-text">🎤 {voiceError}</span>
-            ) : (
-              <span>Enter — отправить · Shift+Enter — новая строка · Ctrl+K — команды · Ctrl+F — поиск по чату · / — команды плагинов{listening ? ' · 🎤 слушаю…' : ''}</span>
-            )}
-            <span>{noKey ? 'Демо-режим (без ключа)' : providerName}</span>
-          </div>
+            </div>
+          )}
         </div>
         </div>
       </div>
