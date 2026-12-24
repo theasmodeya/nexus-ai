@@ -2177,7 +2177,7 @@ export default function App() {
         <div className="topbar-left">
           <div className="brand">
             <div className="brand-mark">N</div>
-            <span>Onix <small>desktop</small></span>
+            <span>Onix</span>
           </div>
           <div className="mode-switch">
             <button className={`mode-btn ${mode === 'agent' ? 'active' : ''}`} onClick={() => switchMode('agent')}>
