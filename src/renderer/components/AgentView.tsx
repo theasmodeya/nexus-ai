@@ -824,7 +824,7 @@ export default function AgentView(props: {
             {openFiles.map((f) => (
               <button key={f.name} className={`file-tab ${f.name === selectedFileName ? 'active' : ''}`} onClick={() => setSelectedFileName(f.name)}>
                 <span className="file-tab-name">{f.name}</span>
-                {onCloseFile && openFiles.length > 1 && (
+                {onCloseFile && (
                   <span
                     className="file-tab-close"
                     title={`Закрыть ${f.name}`}

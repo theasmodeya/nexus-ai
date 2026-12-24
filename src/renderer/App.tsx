@@ -391,7 +391,7 @@ export default function App() {
         if (ui) {
           if (ui.pipelineMode === 'plan' || ui.pipelineMode === 'build') setPipelineMode(ui.pipelineMode);
           if (Array.isArray(ui.pipelineRuns)) setPipelineRuns(ui.pipelineRuns.slice(0, 20));
-          if (Array.isArray(ui.openFiles) && ui.openFiles.length) setOpenFiles(ui.openFiles);
+          if (Array.isArray(ui.openFiles)) setOpenFiles(ui.openFiles); // пустой массив уважаем: пользователь мог закрыть все вкладки
           if (typeof ui.selectedFileName === 'string') setSelectedFileName(ui.selectedFileName);
           if (Array.isArray(ui.terminalLines) && ui.terminalLines.length) setTerminalLines(ui.terminalLines.slice(-200));
           if (typeof ui.projectRoot === 'string') {
@@ -1978,15 +1978,15 @@ export default function App() {
   }
 
   // Закрытие вкладки файла: файл на диске не удаляется, уходит только из редактора.
+  // Закрыть можно и последнюю вкладку (main.cpp) — редактор покажет «Файл не выбран».
   function handleCloseFile(name: string) {
-    if (openFiles.length <= 1) return;
     const idx = openFiles.findIndex((f) => f.name === name);
     if (idx < 0) return;
     const next = openFiles.filter((f) => f.name !== name);
     setOpenFiles(next);
     if (selectedFileName === name) {
       const neighbor = next[Math.min(idx, next.length - 1)] || next[0];
-      if (neighbor) setSelectedFileName(neighbor.name);
+      setSelectedFileName(neighbor ? neighbor.name : '');
     }
   }
 
