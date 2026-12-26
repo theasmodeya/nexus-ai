@@ -670,6 +670,7 @@ export async function runPipeline(opts: {
         // Автопроверка/автоподбор доступной модели перед этапом.
         let effectiveModel = agent.model;
         if (autoCheckAgents) {
+          throwIfAborted(signal);
           const knownGood = agents
             .filter((a) => a.provider === provider.id && a.modelStatus === 'ok' && a.model)
             .map((a) => a.model);

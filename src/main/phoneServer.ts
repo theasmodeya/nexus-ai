@@ -141,8 +141,17 @@ function lanAddresses(): { label: string; url: string }[] {
 
 function notifySubscribers(payload: unknown) {
   const line = `data: ${JSON.stringify(payload)}\n\n`;
-  for (const res of sseSubscribers) {
-    try { res.write(line); } catch {}
+  // Удаляем мёртвые соединения из сета, иначе утекают response-объекты при обрывах без 'close'
+  for (const res of Array.from(sseSubscribers)) {
+    try {
+      if ((res as any).writableEnded || (res as any).destroyed) {
+        sseSubscribers.delete(res);
+        continue;
+      }
+      res.write(line);
+    } catch {
+      sseSubscribers.delete(res);
+    }
   }
 }
 
@@ -400,8 +409,22 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
     res.write(': connected\n\n');
     sseSubscribers.add(res);
-    const heartbeat = setInterval(() => { try { res.write(': ping\n\n'); } catch {} }, 25_000);
-    req.on('close', () => { clearInterval(heartbeat); sseSubscribers.delete(res); });
+    const heartbeat = setInterval(() => {
+      try {
+        if ((res as any).writableEnded || (res as any).destroyed) {
+          clearInterval(heartbeat);
+          sseSubscribers.delete(res);
+          return;
+        }
+        res.write(': ping\n\n');
+      } catch {
+        clearInterval(heartbeat);
+        sseSubscribers.delete(res);
+      }
+    }, 25_000);
+    const cleanup = () => { clearInterval(heartbeat); sseSubscribers.delete(res); };
+    req.on('close', cleanup);
+    res.on('close', cleanup);
     return;
   }
   if (method === 'GET' && pathname === '/api/models') {
