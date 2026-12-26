@@ -13,3 +13,5 @@ Thumbs.db
 
 logs/
 .nexus-build/
+
+rel0*/
