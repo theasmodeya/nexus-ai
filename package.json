@@ -1,6 +1,6 @@
 {
     "name": "nexus-ai",
-    "version": "0.5.36",
+    "version": "0.5.37",
     "private": true,
     "description": "Onix - multi-agent AI desktop app",
     "main": "dist-electron/main/main.js",
@@ -13,7 +13,9 @@
         "test": "vitest run",
         "test:watch": "vitest",
         "lint": "eslint .",
+        "lint:errors": "eslint . --quiet",
         "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit",
+        "check": "npm run typecheck && npm run lint:errors && npm test",
         "start": "npm run build && electron .",
         "bump:patch": "node scripts/bump-version.mjs patch",
         "bump:minor": "node scripts/bump-version.mjs minor",

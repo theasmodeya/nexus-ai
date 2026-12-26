@@ -47,6 +47,27 @@ export function agentCategories(): string[] {
   return Array.from(new Set(AGENT_PRESETS.map((p) => p.category)));
 }
 
+/**
+ * Навык автоподбора: из сырого ответа модели достаёт slug-ы каталога.
+ * Основной путь — JSON-массив; если модель ответила прозой, ищем упоминания slug-ов.
+ * Неизвестные slug-и отбрасываются, результат ограничен 5 агентами.
+ */
+export function pickAgentsFromModelReply(reply: string): AgentPreset[] {
+  const text = String(reply || '');
+  let slugs: string[] = [];
+  const jsonMatch = text.match(/\[[\s\S]*?\]/);
+  if (jsonMatch) {
+    try {
+      const parsed = JSON.parse(jsonMatch[0]);
+      if (Array.isArray(parsed)) slugs = parsed.filter((x) => typeof x === 'string');
+    } catch {}
+  }
+  if (!slugs.length) {
+    slugs = AGENT_PRESETS.filter((p) => text.includes(p.slug)).map((p) => p.slug);
+  }
+  return AGENT_PRESETS.filter((p) => slugs.includes(p.slug)).slice(0, 5);
+}
+
 export function presetToAgent(preset: AgentPreset, provider: AgentProfile['provider'], model: string): AgentProfile {
   return {
     id: `preset-${preset.slug}`,

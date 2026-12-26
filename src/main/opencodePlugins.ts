@@ -71,14 +71,30 @@ function slugify(s: string): string {
   return out || 'plugin';
 }
 
-/** Реестр живых хуков загруженных кодовых плагинов: pluginId -> hookName -> fn */
+const STORAGE_MAX_BYTES = 256 * 1024;
+const STORAGE_MAX_KEY_LEN = 200;
+const STORAGE_MAX_VALUE_SUM_LEN = 20000;
+
+function storageSizeOk(data: Record<string, unknown>): boolean {
+  try {
+    if (Object.keys(data).length > 500) return false;
+    return JSON.stringify(data).length <= STORAGE_MAX_BYTES;
+  } catch {
+    return false;
+  }
+}
+
 const hookRegistry = new Map<string, Map<string, (...args: any[]) => any>>();
 
 function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
-  return Promise.race([
-    p,
-    new Promise<T>((_resolve, reject) => setTimeout(() => reject(new Error(`${label}: таймаут ${ms} мс`)), ms)),
-  ]);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<T>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error(`${label}: таймаут ${ms} мс`)), ms);
+  });
+  // Таймер всегда снимается когда промис уложился — иначе висит до ms после каждого вызова.
+  return Promise.race([p, timeout]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
 }
 
 interface CommandDefLike {
@@ -123,7 +139,16 @@ export async function loadCodePlugin(entryOrDir: string): Promise<LoadedCodePlug
   const storagePath = path.join(baseDir, '.onix-storage.json');
   let storageData: Record<string, unknown> = {};
   try { storageData = JSON.parse(fs.readFileSync(storagePath, 'utf-8')) || {}; } catch {}
-  const saveStorage = () => { try { fs.writeFileSync(storagePath, JSON.stringify(storageData), 'utf-8'); } catch {} };
+  const saveStorage = () => {
+    try {
+      // Лимит размера: без него плагин мог раздуть файл до гигабайтов одним set()
+      if (!storageSizeOk(storageData)) {
+        try { console.warn(`[plugin:${fallbackId}] storage превысил лимит ${STORAGE_MAX_BYTES} байт — запись пропущена`); } catch {}
+        return;
+      }
+      fs.writeFileSync(storagePath, JSON.stringify(storageData), 'utf-8');
+    } catch {}
+  };
 
   const ctx: any = {
     plugin: { id: fallbackId },
@@ -132,7 +157,14 @@ export async function loadCodePlugin(entryOrDir: string): Promise<LoadedCodePlug
     worktree: process.cwd(),
     storage: {
       get: (k: string) => storageData[k],
-      set: (k: string, v: unknown) => { storageData[k] = v; saveStorage(); },
+      set: (k: string, v: unknown) => {
+        if (typeof k !== 'string' || !k || k.length > STORAGE_MAX_KEY_LEN) return;
+        let rendered = '';
+        try { rendered = JSON.stringify(v) ?? ''; } catch { return; }
+        if (rendered.length > STORAGE_MAX_VALUE_SUM_LEN) return;
+        storageData[k] = v;
+        saveStorage();
+      },
     },
     log: (...args: unknown[]) => { try { console.log(`[plugin:${fallbackId}]`, ...args); } catch {} },
     client: {},
@@ -259,10 +291,19 @@ export async function loadCodePlugin(entryOrDir: string): Promise<LoadedCodePlug
  * Прогон включённых хуков chat.message: hooks могут мутировать output.parts (v1-стиль)
  * или возвращать строку (простой однострочный хук вида (text) => string).
  */
+/** Снять хуки плагина (вызывать при удалении/переустановке, иначе мертвые хуки копятся и продолжают работать после удаления). */
+export function unloadCodePlugin(id: string): void {
+  try { hookRegistry.delete(String(id || '').trim()); } catch {}
+}
+
 export async function runChatMessageHooks(pluginIds: string[], text: string): Promise<{ ok: boolean; text: string; error?: string }> {
-  let current = text;
+  let current = String(text || '').slice(0, 100_000);
   const errors: string[] = [];
-  for (const id of pluginIds || []) {
+  const seen = new Set<string>();
+  for (const rawId of pluginIds || []) {
+    const id = String(rawId || '').trim();
+    if (!id || seen.has(id) || id.length > 200) continue;
+    seen.add(id);
     const fn = hookRegistry.get(id)?.get('chat.message');
     if (!fn) continue;
     try {

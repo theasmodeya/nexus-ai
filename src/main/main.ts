@@ -13,7 +13,7 @@ import {
   setPhoneInterval,
   stopPhoneServer,
 } from './phoneServer';
-import { findCodeEntry, loadCodePlugin, runChatMessageHooks } from './opencodePlugins';
+import { findCodeEntry, loadCodePlugin, runChatMessageHooks, unloadCodePlugin } from './opencodePlugins';
 
 const isDev = !app.isPackaged;
 
@@ -969,6 +969,7 @@ app.whenReady().then(() => {
       const dest = path.join(getUserPluginsDir(), clean);
       if (!path.resolve(dest).startsWith(path.resolve(getUserPluginsDir()) + path.sep)) return { ok: false, error: 'Недопустимый путь' };
       if (!fs.existsSync(dest)) return { ok: false, error: 'Плагин не установлен' };
+      try { unloadCodePlugin(clean); } catch {}
       fs.rmSync(dest, { recursive: true, force: true });
       return { ok: true };
     } catch (e: any) {

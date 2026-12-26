@@ -46,7 +46,9 @@ export default async function onixOpenCodeExample(ctx) {
         const n = Number(ctx?.storage?.get?.('chatMessageCount') || 0) + 1;
         ctx?.storage?.set?.('chatMessageCount', n);
         void id;
-      } catch {}
+      } catch (err) {
+        try { ctx?.log?.('chat.message error', err); } catch { /* noop */ }
+      }
     },
   };
 }

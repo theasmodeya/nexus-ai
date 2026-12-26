@@ -105,7 +105,7 @@ export default function PhonePage() {
             <div className="provider-card phone-connect-card">
               <div>
                 <div className="phone-code-boxes" aria-label="Код подключения">
-                  {code.slice(0, 5).split('').map((ch, i) => (
+                  {code.slice(0, 5).split('').map((ch) => (
                     <span key={`code-box-${ch}`} className="phone-code-box">{ch}</span>
                   ))}
                 </div>

@@ -23,7 +23,7 @@ import { readingDurationMs } from './lib/eyeReading';
 import { getChangelog } from './lib/changelog';
 import { DEFAULT_PLUGINS, DEFAULT_SETTINGS, LEGACY_AGENT_PROMPTS, createSession, uid } from './lib/defaults';
 import { getDemoResponse, runPipeline, detectLanguageAndFile, extractCode, parseMultiFileOutput, stageLabelFor } from './lib/pipeline';
-import { AGENT_PRESETS, agentCategories, presetToAgent } from './lib/agentPresets';
+import { AGENT_PRESETS, pickAgentsFromModelReply, presetToAgent } from './lib/agentPresets';
 import { collectPluginCommands, manifestToPluginDef, pluginHookEnabled } from './lib/plugins';
 import { computeLineDiff } from './lib/diff';
 import { MAX_ATTACHMENTS_PER_MESSAGE, filesToAttachments } from './lib/attachments';
@@ -419,24 +419,32 @@ export default function App() {
     if (!hydrated) return;
     // Дебаунс: во время стрима токены обновляют состояние десятки раз в секунду —
     // на диск пишем не чаще, чем раз в 700 мс после последнего изменения.
+    const snapshot = {
+      settings,
+      sessions,
+      activeSessionId,
+      agentUi: {
+        pipelineMode,
+        pipelineRuns: pipelineRuns.slice(0, 20),
+        openFiles,
+        selectedFileName,
+        terminalLines: terminalLines.slice(-200),
+        projectRoot,
+        projectFiles,
+        lastBackup,
+      },
+    };
     const t = setTimeout(() => {
-      void persistState({
-        settings,
-        sessions,
-        activeSessionId,
-        agentUi: {
-          pipelineMode,
-          pipelineRuns: pipelineRuns.slice(0, 20),
-          openFiles,
-          selectedFileName,
-          terminalLines: terminalLines.slice(-200),
-          projectRoot,
-          projectFiles,
-          lastBackup,
-        },
-      });
+      void persistState(snapshot);
     }, 700);
-    return () => clearTimeout(t);
+    // При закрытии окна IPC-стор может не успеть записаться: синхронно пишем
+    // хотя бы localStorage-копию (без открытых ключей), чтобы не терять последнее изменение.
+    const flushNow = () => { try { saveLocal(snapshot); } catch {} };
+    window.addEventListener('beforeunload', flushNow);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('beforeunload', flushNow);
+    };
   }, [settings, sessions, activeSessionId, hydrated, pipelineMode, pipelineRuns, openFiles, selectedFileName, terminalLines, projectRoot, projectFiles, lastBackup]);
 
   // Телефон: сервер на компьютере работает только пока включён плагин phone-link.
@@ -1504,18 +1512,7 @@ export default function App() {
         stream: false,
       });
       const text = String(reply || '');
-      let slugs: string[] = [];
-      const jsonMatch = text.match(/\[[\s\S]*?\]/);
-      if (jsonMatch) {
-        try {
-          const parsed = JSON.parse(jsonMatch[0]);
-          if (Array.isArray(parsed)) slugs = parsed.filter((x) => typeof x === 'string');
-        } catch {}
-      }
-      if (!slugs.length) {
-        slugs = AGENT_PRESETS.filter((p) => text.includes(p.slug)).map((p) => p.slug);
-      }
-      const picked = AGENT_PRESETS.filter((p) => slugs.includes(p.slug)).slice(0, 5);
+      const picked = pickAgentsFromModelReply(text);
       if (!picked.length) return { added: [], error: 'Нейросеть не выбрала агентов. Попробуй описать задачу подробнее.' };
       const existingIds = new Set(settings.agents.map((a) => a.id || a.role));
       const toAdd = picked.map((p) => presetToAgent(p, provider.id, model));
@@ -1849,11 +1846,19 @@ export default function App() {
     pushToast('Бэкап экспортирован в JSON', 'ok');
   }
 
+    const MAX_BACKUP_BYTES = 32 * 1024 * 1024;
+    const MAX_BACKUP_SESSIONS = 500;
+    const MAX_BACKUP_MESSAGES = 5000;
+    const MAX_BACKUP_CONTENT = 200_000;
+
   async function handleImportBackup(file: File) {
     try {
+      if (file.size > MAX_BACKUP_BYTES) throw new Error('файл бэкапа слишком большой (макс. 32 МБ)');
       const text = await file.text();
+      if (text.length > MAX_BACKUP_BYTES) throw new Error('файл бэкапа слишком большой (макс. 32 МБ)');
       const data = JSON.parse(text);
       if (!data || !Array.isArray(data.sessions) || !data.settings) throw new Error('неверный формат бэкапа');
+      if (data.sessions.length > MAX_BACKUP_SESSIONS) throw new Error(`слишком много сессий в бэкапе (макс. ${MAX_BACKUP_SESSIONS})`);
       const merged = mergeSettings(data.settings);
       merged.providers = merged.providers.map((p) => ({
         ...p,
@@ -1862,8 +1867,13 @@ export default function App() {
       const existingIds = new Set(sessions.map((s) => s.id));
       const imported: ChatSession[] = (data.sessions as ChatSession[]).map((s) => ({
         ...s,
-        id: existingIds.has(s.id) ? uid('s') : s.id,
-        messages: Array.isArray(s.messages) ? s.messages : [],
+        id: s && typeof s.id === 'string' && s.id && !existingIds.has(s.id) ? s.id : uid('s'),
+        messages: (Array.isArray(s?.messages) ? s.messages : [])
+          .slice(0, MAX_BACKUP_MESSAGES)
+          .map((m: any) => ({
+            ...m,
+            content: typeof m?.content === 'string' ? m.content.slice(0, MAX_BACKUP_CONTENT) : '',
+          })),
       }));
       setSettings(merged);
       setSessions(imported.length ? imported : [createSession('chat', 'Новый чат')]);
@@ -1873,19 +1883,6 @@ export default function App() {
     } catch (e: any) {
       setTerminalLines((prev) => [...prev, `[error] Импорт бэкапа не удался: ${String(e?.message || e)}`]);
     }
-  }
-
-  function handleExportSessionMd(s: ChatSession) {
-    const lines: string[] = [`# ${s.title || 'Сессия Onix'}`, '', `_Экспортировано: ${new Date().toISOString()}_`, ''];
-    for (const m of s.messages) {
-      lines.push(`## ${m.role === 'user' ? 'Вы' : 'Onix'}${m.model ? ` (${m.model})` : ''}`);
-      lines.push('');
-      lines.push(m.content || '');
-      if (m.usage) lines.push('', `_Токены: ${m.usage.totalTokens}${m.usage.durationMs ? ` · ${(m.usage.durationMs / 1000).toFixed(1)} с` : ''}_`);
-      lines.push('');
-    }
-    const safeName = (s.title || 'session').replace(/[\\/:*?"<>|]+/g, '-').slice(0, 60) || 'session';
-    downloadTextFile(`${safeName}.md`, lines.join('\n'), 'text/markdown;charset=utf-8');
   }
 
   async function handlePickProject(): Promise<string | null> {

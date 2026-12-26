@@ -123,7 +123,6 @@ export default function ChatView(props: {
   useEffect(() => {
     setTopbarSlot(document.getElementById('nexus-topbar-chat-slot'));
   }, []);
-  const [composerFocused, setComposerFocused] = useState(false);
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
   const [findOpen, setFindOpen] = useState(false);
   const [findQuery, setFindQuery] = useState('');
@@ -765,8 +764,6 @@ export default function ChatView(props: {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={onKeyDown}
-              onFocus={() => setComposerFocused(true)}
-              onBlur={() => setComposerFocused(false)}
               onPaste={onPaste}
               placeholder={hasCompare ? 'Вопрос для сравнения двух моделей...' : 'Спроси что угодно... (картинку можно вставить Ctrl+V)'}
               rows={1}
