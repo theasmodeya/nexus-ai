@@ -313,6 +313,13 @@ export default function AgentView(props: {
   const [showPipeline, setShowPipeline] = useState(false);
   const [showEditor, setShowEditor] = useState(false);
   const [showTerminal, setShowTerminal] = useState(false);
+  const [showProject, setShowProject] = useState(false);
+  function toggleSection(which: 'pipeline' | 'editor' | 'terminal' | 'project') {
+    if (which === 'pipeline') { setShowPipeline((v) => !v); setShowEditor(false); setShowTerminal(false); setShowProject(false); }
+    else if (which === 'editor') { setShowEditor((v) => !v); setShowPipeline(false); setShowTerminal(false); setShowProject(false); }
+    else if (which === 'terminal') { setShowTerminal((v) => !v); setShowPipeline(false); setShowEditor(false); setShowProject(false); }
+    else { setShowProject((v) => !v); setShowPipeline(false); setShowEditor(false); setShowTerminal(false); }
+  }
 
   const [showFeedDown, setShowFeedDown] = useState(false);
   // Плавное следование за низом (как в OpenCode): пока пользователь у низа,
@@ -432,118 +439,11 @@ export default function AgentView(props: {
 
   return (
     <div className="agent-layout">
-        <div className="agent-left">
-          <div className="pane-header">
-            <span>ПРОЕКТ</span>
-            <div className="pane-header-actions">
-              <button className="pane-btn" title={projectRoot || 'Открыть папку проекта на диске'} onClick={() => onPickProject?.()}>
-                📂 {projectRoot ? projectRoot.split(/[\\/]/).filter(Boolean).pop() : 'Папка'}
-              </button>
-              <span className="pane-sub">{projectRoot ? 'открыта' : 'без папки'}</span>
-            </div>
-          </div>
-          <div className="file-tree">
-            {projectRoot && (
-              <div className="tree-group" style={{ marginBottom: 10 }}>
-                <div className="tree-folder" title={projectRoot}>📁 {projectRoot.split(/[\\/]/).filter(Boolean).pop()}</div>
-                <div className="tree-files">
-                  {(projectFiles || []).map((f) =>
-                    f.isDir ? (
-                      <div key={f.path} className="tree-file" style={{ cursor: 'default', opacity: 0.75 }}>
-                        <span className="file-icon">📁</span><span className="file-name">{f.path}</span>
-                      </div>
-                    ) : (
-                      <button key={f.path} className={`tree-file ${f.path === selectedFileName ? 'active' : ''}`} onClick={() => onOpenProjectFile?.(f.path)}>
-                        <span className="file-icon">{f.path.endsWith('.py') ? '🐍' : f.path.endsWith('.cs') ? '#️⃣' : f.path.endsWith('.md') ? '📐' : '⚙️'}</span>
-                        <span className="file-name">{f.path}</span>
-                      </button>
-                    )
-                  )}
-                  {(projectFiles || []).length === 0 && <div className="small-muted" style={{ padding: '4px 10px' }}>Файлов кода не найдено</div>}
-                </div>
-              </div>
-            )}
-            {projectRoot && (
-              <div className="tree-group" style={{ marginTop: 6 }}>
-                <div className="tree-folder">
-                  🔎 Поиск по проекту
-                </div>
-                <div style={{ display: 'flex', gap: 6, padding: '2px 8px 6px' }}>
-                  <input
-                    className="input"
-                    style={{ flex: 1, padding: '7px 9px', fontSize: 12 }}
-                    placeholder="Текст, например: calculator"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === 'Enter') void runProjectSearch(); }}
-                  />
-                  <button className="btn" style={{ padding: '6px 10px', fontSize: 12 }} disabled={searching || !searchQuery.trim()} onClick={() => void runProjectSearch()}>
-                    {searching ? '…' : 'Найти'}
-                  </button>
-                </div>
-                {searchResults.map((r) => (
-                  <button key={r.path} className="tree-file" title={`${r.path}:${r.line}`} onClick={() => onOpenProjectFile?.(r.path)}>
-                    <span className="file-icon">⌕</span>
-                    <span className="file-name">{r.path}:{r.line} — {r.text}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-            {projectRoot && (
-              <div className="tree-group" style={{ marginTop: 6 }}>
-                <div className="tree-folder" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span>⎇ Git</span>
-                  <button className="pane-btn" title="Обновить статус" onClick={() => onRefreshGit?.()}>↻</button>
-                </div>
-                {!gitIsRepo ? (
-                  <div className="small-muted" style={{ padding: '2px 10px 6px' }}>Не git-репозиторий (или git не установлен)</div>
-                ) : (
-                  <>
-                    {(gitEntries || []).length === 0 && <div className="small-muted" style={{ padding: '2px 10px 6px' }}>Изменений нет</div>}
-                    {(gitEntries || []).map((g) => (
-                      <button key={g.path} className="tree-file" title="Показать diff в терминале" onClick={() => onGitFileClick?.(g.path)}>
-                        <span className={`git-code git-code-${g.code.replace(/\s/g, '') || '?'}`}>{g.code}</span>
-                        <span className="file-name">{g.path}</span>
-                      </button>
-                    ))}
-                    <div style={{ padding: '8px 8px 4px', display: 'flex', flexDirection: 'column', gap: 6 }}>
-                      <input className="input" placeholder="Сообщение коммита" value={gitDraft || ''} onChange={(e) => onGitDraftChange?.(e.target.value)} style={{ fontSize: 12, padding: '7px 9px' }} />
-                      <div style={{ display: 'flex', gap: 6 }}>
-                        <button className="btn ghost" style={{ padding: '5px 10px', fontSize: 11 }} onClick={() => onGitGenerateMessage?.()}>✨ Сообщение от ИИ</button>
-                        <button className="btn primary" style={{ padding: '5px 12px', fontSize: 11 }} disabled={!(gitDraft || '').trim()} onClick={() => onGitCommit?.()}>Commit</button>
-                      </div>
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
-            <div className="tree-group">
-              <div className="tree-folder">📁 nexus-workspace</div>
-              <div className="tree-files">
-                {openFiles.map((f) => (
-                  <button key={f.name} className={`tree-file ${f.name === selectedFileName ? 'active' : ''}`} onClick={() => setSelectedFileName(f.name)}>
-                    <span className="file-icon">{f.name.endsWith('.md') ? '📐' : f.lang === 'python' ? '🐍' : f.lang === 'csharp' ? '#️⃣' : '⚙️'}</span>
-                    <span className="file-name">{f.name}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="tree-hint">
-              {isPlan
-                ? 'Режим Plan: агент только анализирует задачу и составляет план в plan.md. Файлы кода не изменяются.'
-                : 'Файлы создаются виртуально внутри приложения. Финальный код записывается после этапа «Исправлятор».'}
-            </div>
-            <button className="btn ghost" style={{ margin: '10px 10px 0', width: 'calc(100% - 20px)' }} onClick={onOpenAgents}>
-              ⚙ Настроить агентов
-            </button>
-          </div>
-        </div>
-
       <div className="agent-center">
         <div className="pane-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <span>ЧАТ АГЕНТА</span>
-            <span className="pane-sub">{isPlan ? 'план справа, код не меняется' : 'конвейер — справа →'}</span>
+            <span className="pane-sub">{isPlan ? 'план под чатом, код не меняется' : 'этапы под чатом'}</span>
           </div>
           <div className="pipeline-mode-switch pipeline-mode-switch--pill" role="tablist" aria-label="Режим агента">
             <span className="pipeline-mode-pill" data-side={isPlan ? 'plan' : 'build'} aria-hidden="true" />
@@ -569,9 +469,10 @@ export default function AgentView(props: {
             </button>
           </div>
           <div className="pane-header-actions">
-            <button className="pane-btn" title="Этапы конвейера" onClick={() => setShowPipeline((v) => !v)}>Этапы {showPipeline ? '▾' : '▸'}</button>
-            <button className="pane-btn" title="Файл и редактор" onClick={() => setShowEditor((v) => !v)}>Файл {showEditor ? '▾' : '▸'}</button>
-            <button className="pane-btn" title="Терминал и запуск" onClick={() => setShowTerminal((v) => !v)}>Терминал {showTerminal ? '▾' : '▸'}</button>
+            <button className="pane-btn" title="Проект: файлы, поиск и Git" onClick={() => toggleSection('project')}>Проект {showProject ? '▾' : '▸'}</button>
+            <button className="pane-btn" title="Этапы конвейера" onClick={() => toggleSection('pipeline')}>Этапы {showPipeline ? '▾' : '▸'}</button>
+            <button className="pane-btn" title="Файл и редактор" onClick={() => toggleSection('editor')}>Файл {showEditor ? '▾' : '▸'}</button>
+            <button className="pane-btn" title="Терминал и запуск" onClick={() => toggleSection('terminal')}>Терминал {showTerminal ? '▾' : '▸'}</button>
           </div>
         </div>
 
@@ -726,6 +627,115 @@ export default function AgentView(props: {
         </div>
       </div>
 
+      {showProject && (
+        <section className="agent-detail-section">
+  <div className="pane-header">
+    <span>ПРОЕКТ</span>
+    <div className="pane-header-actions">
+      <button className="pane-btn" title={projectRoot || 'Открыть папку проекта на диске'} onClick={() => onPickProject?.()}>
+        📂 {projectRoot ? projectRoot.split(/[\\/]/).filter(Boolean).pop() : 'Папка'}
+      </button>
+      <span className="pane-sub">{projectRoot ? 'открыта' : 'без папки'}</span>
+    </div>
+  </div>
+  <div className="file-tree">
+    {projectRoot && (
+      <div className="tree-group" style={{ marginBottom: 10 }}>
+        <div className="tree-folder" title={projectRoot}>📁 {projectRoot.split(/[\\/]/).filter(Boolean).pop()}</div>
+        <div className="tree-files">
+          {(projectFiles || []).map((f) =>
+            f.isDir ? (
+              <div key={f.path} className="tree-file" style={{ cursor: 'default', opacity: 0.75 }}>
+                <span className="file-icon">📁</span><span className="file-name">{f.path}</span>
+              </div>
+            ) : (
+              <button key={f.path} className={`tree-file ${f.path === selectedFileName ? 'active' : ''}`} onClick={() => onOpenProjectFile?.(f.path)}>
+                <span className="file-icon">{f.path.endsWith('.py') ? '🐍' : f.path.endsWith('.cs') ? '#️⃣' : f.path.endsWith('.md') ? '📐' : '⚙️'}</span>
+                <span className="file-name">{f.path}</span>
+              </button>
+            )
+          )}
+          {(projectFiles || []).length === 0 && <div className="small-muted" style={{ padding: '4px 10px' }}>Файлов кода не найдено</div>}
+        </div>
+      </div>
+    )}
+    {projectRoot && (
+      <div className="tree-group" style={{ marginTop: 6 }}>
+        <div className="tree-folder">
+          🔎 Поиск по проекту
+        </div>
+        <div style={{ display: 'flex', gap: 6, padding: '2px 8px 6px' }}>
+          <input
+            className="input"
+            style={{ flex: 1, padding: '7px 9px', fontSize: 12 }}
+            placeholder="Текст, например: calculator"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') void runProjectSearch(); }}
+          />
+          <button className="btn" style={{ padding: '6px 10px', fontSize: 12 }} disabled={searching || !searchQuery.trim()} onClick={() => void runProjectSearch()}>
+            {searching ? '…' : 'Найти'}
+          </button>
+        </div>
+        {searchResults.map((r) => (
+          <button key={r.path} className="tree-file" title={`${r.path}:${r.line}`} onClick={() => onOpenProjectFile?.(r.path)}>
+            <span className="file-icon">⌕</span>
+            <span className="file-name">{r.path}:{r.line} — {r.text}</span>
+          </button>
+        ))}
+      </div>
+    )}
+    {projectRoot && (
+      <div className="tree-group" style={{ marginTop: 6 }}>
+        <div className="tree-folder" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <span>⎇ Git</span>
+          <button className="pane-btn" title="Обновить статус" onClick={() => onRefreshGit?.()}>↻</button>
+        </div>
+        {!gitIsRepo ? (
+          <div className="small-muted" style={{ padding: '2px 10px 6px' }}>Не git-репозиторий (или git не установлен)</div>
+        ) : (
+          <>
+            {(gitEntries || []).length === 0 && <div className="small-muted" style={{ padding: '2px 10px 6px' }}>Изменений нет</div>}
+            {(gitEntries || []).map((g) => (
+              <button key={g.path} className="tree-file" title="Показать diff в терминале" onClick={() => onGitFileClick?.(g.path)}>
+                <span className={`git-code git-code-${g.code.replace(/\s/g, '') || '?'}`}>{g.code}</span>
+                <span className="file-name">{g.path}</span>
+              </button>
+            ))}
+            <div style={{ padding: '8px 8px 4px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <input className="input" placeholder="Сообщение коммита" value={gitDraft || ''} onChange={(e) => onGitDraftChange?.(e.target.value)} style={{ fontSize: 12, padding: '7px 9px' }} />
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button className="btn ghost" style={{ padding: '5px 10px', fontSize: 11 }} onClick={() => onGitGenerateMessage?.()}>✨ Сообщение от ИИ</button>
+                <button className="btn primary" style={{ padding: '5px 12px', fontSize: 11 }} disabled={!(gitDraft || '').trim()} onClick={() => onGitCommit?.()}>Commit</button>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    )}
+    <div className="tree-group">
+      <div className="tree-folder">📁 nexus-workspace</div>
+      <div className="tree-files">
+        {openFiles.map((f) => (
+          <button key={f.name} className={`tree-file ${f.name === selectedFileName ? 'active' : ''}`} onClick={() => setSelectedFileName(f.name)}>
+            <span className="file-icon">{f.name.endsWith('.md') ? '📐' : f.lang === 'python' ? '🐍' : f.lang === 'csharp' ? '#️⃣' : '⚙️'}</span>
+            <span className="file-name">{f.name}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+    <div className="tree-hint">
+      {isPlan
+        ? 'Режим Plan: агент только анализирует задачу и составляет план в plan.md. Файлы кода не изменяются.'
+        : 'Файлы создаются виртуально внутри приложения. Финальный код записывается после этапа «Исправлятор».'}
+    </div>
+    <button className="btn ghost" style={{ margin: '10px 10px 0', width: 'calc(100% - 20px)' }} onClick={onOpenAgents}>
+      ⚙ Настроить агентов
+    </button>
+  </div>
+        </section>
+      )}
+
       <div className="agent-detail-drawer">
         {showPipeline && (
           <section className="agent-detail-section">
@@ -758,7 +768,7 @@ export default function AgentView(props: {
                     </div>
                   ))}
                 </div>
-                <div className="small-muted" style={{ padding: '8px 4px', lineHeight: 1.6 }}>Запусти задачу в чате слева — этапы появятся здесь автоматически.</div>
+                <div className="small-muted" style={{ padding: '8px 4px', lineHeight: 1.6 }}>Запусти задачу в чате выше — этапы появятся здесь автоматически.</div>
               </div>
             ) : (
               runs.slice().reverse().map((run) => (
@@ -856,7 +866,7 @@ export default function AgentView(props: {
             <textarea
               value={runInput}
               onChange={(e) => setRunInput(e.target.value)}
-              placeholder={projectRoot ? 'Вход программы (stdin), например: 5 + 3 или числа по строкам' : 'Сначала открой папку проекта слева (кнопка «Папка»)'}
+              placeholder={projectRoot ? 'Вход программы (stdin), например: 5 + 3 или числа по строкам' : 'Сначала открой папку проекта (кнопка «Проект» выше)'}
               rows={2}
             />
             <details style={{ marginTop: 8 }}>
