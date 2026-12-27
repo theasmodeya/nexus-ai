@@ -282,7 +282,7 @@ export default function AgentView(props: {
   pluginCommands?: { id: string; title: string; prompt: string; slash?: string; description?: string }[];
   onOpenAgents: () => void;
 }) {
-  const { session, agentInput, setAgentInput, pipelineMode, onPipelineModeChange, onRun, onStopPipeline, busy, runs, openFiles, activeFile, selectedFileName, setSelectedFileName, terminalLines, onExport, exportEnabled, pluginCommands, onOpenAgents, projectRoot, projectFiles, onPickProject, onOpenProjectFile, onEditorChange, onRunFile, attachments, onAttachmentsChange, onImplementPlan, lastBackup, onRollback, gitEntries, gitIsRepo, onRefreshGit, onGitFileClick, gitDraft, onGitDraftChange, onGitCommit, onGitGenerateMessage, onSearchProject, theme, editorFontSize, zenMode, onCloseFile } = props;
+  const { session, agentInput, setAgentInput, pipelineMode, onPipelineModeChange, onRun, onStopPipeline, busy, runs, openFiles, activeFile, selectedFileName, setSelectedFileName, terminalLines, onExport, exportEnabled, pluginCommands, onOpenAgents, projectRoot, projectFiles, onPickProject, onOpenProjectFile, onEditorChange, onRunFile, attachments, onAttachmentsChange, onImplementPlan, lastBackup, onRollback, gitEntries, gitIsRepo, onRefreshGit, onGitFileClick, gitDraft, onGitDraftChange, onGitCommit, onGitGenerateMessage, onSearchProject, theme, editorFontSize, onCloseFile } = props;
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<{ path: string; line: number; text: string }[]>([]);
   const [searching, setSearching] = useState(false);
@@ -308,14 +308,11 @@ export default function AgentView(props: {
   const termRef = useRef<HTMLDivElement | null>(null);
   const stickTermRef = useRef(true);
 
-  const [leftW, setLeftW] = useState(240);
-  const [rightW, setRightW] = useState(460);
-  const [terminalH, setTerminalH] = useState(200);
-  const [hideLeft, setHideLeft] = useState(false);
-  const [hideRight, setHideRight] = useState(false);
-  const effectiveHideLeft = hideLeft || !!zenMode;
-  const effectiveHideRight = hideRight || !!zenMode;
-  const [hideTerminal, setHideTerminal] = useState(false);
+  // Один чат как в OpenCode: панели этапов/файла/терминала открываются
+  // разворачивающимися секциями внутри ленты, а не отдельными колонками.
+  const [showPipeline, setShowPipeline] = useState(false);
+  const [showEditor, setShowEditor] = useState(false);
+  const [showTerminal, setShowTerminal] = useState(false);
 
   const [showFeedDown, setShowFeedDown] = useState(false);
   // Плавное следование за низом (как в OpenCode): пока пользователь у низа,
@@ -326,8 +323,8 @@ export default function AgentView(props: {
     return startStickFollow(el, () => stickFeedRef.current);
   }, []);
   useEffect(() => {
-    if (!hideTerminal && stickTermRef.current) termRef.current?.scrollTo({ top: termRef.current.scrollHeight });
-  }, [terminalLines.length, hideTerminal]);
+    if (showTerminal && stickTermRef.current) termRef.current?.scrollTo({ top: termRef.current.scrollHeight });
+  }, [terminalLines.length, showTerminal]);
 
   function handleFeedScroll() {
     const el = feedRef.current;
@@ -372,54 +369,6 @@ export default function AgentView(props: {
       }
       if (!busy) onRun();
     }
-  }
-
-  function startColResize(which: 'left' | 'right', e: React.MouseEvent) {
-    e.preventDefault();
-    const startX = e.clientX;
-    const start = which === 'left' ? leftW : rightW;
-    const onMove = (ev: MouseEvent) => {
-      const delta = ev.clientX - startX;
-      if (which === 'left') {
-        setLeftW(Math.min(520, Math.max(160, start + delta)));
-        if (hideLeft) setHideLeft(false);
-      } else {
-        // dragging handle left increases right panel width
-        setRightW(Math.min(900, Math.max(280, start - delta)));
-        if (hideRight) setHideRight(false);
-      }
-    };
-    const onUp = () => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
-    };
-    document.body.style.cursor = 'col-resize';
-    document.body.style.userSelect = 'none';
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
-  }
-
-  function startTerminalResize(e: React.MouseEvent) {
-    e.preventDefault();
-    const startY = e.clientY;
-    const startH = terminalH;
-    const onMove = (ev: MouseEvent) => {
-      const delta = startY - ev.clientY;
-      setTerminalH(Math.min(600, Math.max(80, startH + delta)));
-      if (hideTerminal) setHideTerminal(false);
-    };
-    const onUp = () => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
-    };
-    document.body.style.cursor = 'row-resize';
-    document.body.style.userSelect = 'none';
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
   }
 
   // На пустом экране агента — только три подсказки (по просьбе пользователя).
@@ -483,15 +432,14 @@ export default function AgentView(props: {
 
   return (
     <div className="agent-layout">
-      {!effectiveHideLeft && (
-        <div className="agent-left" style={{ width: leftW, minWidth: leftW }}>
+        <div className="agent-left">
           <div className="pane-header">
             <span>ПРОЕКТ</span>
             <div className="pane-header-actions">
               <button className="pane-btn" title={projectRoot || 'Открыть папку проекта на диске'} onClick={() => onPickProject?.()}>
                 📂 {projectRoot ? projectRoot.split(/[\\/]/).filter(Boolean).pop() : 'Папка'}
               </button>
-              <button className="pane-btn" title="Скрыть панель" onClick={() => setHideLeft(true)}>«</button>
+              <span className="pane-sub">{projectRoot ? 'открыта' : 'без папки'}</span>
             </div>
           </div>
           <div className="file-tree">
@@ -590,13 +538,10 @@ export default function AgentView(props: {
             </button>
           </div>
         </div>
-      )}
-      {!effectiveHideLeft && <div className="resize-handle resize-handle-v" onMouseDown={(e) => startColResize('left', e)} title="Потяни, чтобы изменить ширину" />}
 
       <div className="agent-center">
         <div className="pane-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            {effectiveHideLeft && !zenMode && <button className="pane-btn" title="Показать проект" onClick={() => setHideLeft(false)}>☰</button>}
             <span>ЧАТ АГЕНТА</span>
             <span className="pane-sub">{isPlan ? 'план справа, код не меняется' : 'конвейер — справа →'}</span>
           </div>
@@ -624,7 +569,9 @@ export default function AgentView(props: {
             </button>
           </div>
           <div className="pane-header-actions">
-            {effectiveHideRight && !zenMode && <button className="pane-btn" title="Показать файл/терминал" onClick={() => setHideRight(false)}>Панель файла »</button>}
+            <button className="pane-btn" title="Этапы конвейера" onClick={() => setShowPipeline((v) => !v)}>Этапы {showPipeline ? '▾' : '▸'}</button>
+            <button className="pane-btn" title="Файл и редактор" onClick={() => setShowEditor((v) => !v)}>Файл {showEditor ? '▾' : '▸'}</button>
+            <button className="pane-btn" title="Терминал и запуск" onClick={() => setShowTerminal((v) => !v)}>Терминал {showTerminal ? '▾' : '▸'}</button>
           </div>
         </div>
 
@@ -779,13 +726,13 @@ export default function AgentView(props: {
         </div>
       </div>
 
-      {!effectiveHideRight && <div className="resize-handle resize-handle-v" onMouseDown={(e) => startColResize('right', e)} title="Потяни, чтобы изменить ширину" />}
-      {!effectiveHideRight && (
-        <div className="agent-right" style={{ width: rightW, minWidth: rightW }}>
-          <div className="pane-header">
-            <span>КОНВЕЙЕР</span>
-            <span className="pane-sub">{runs.length ? `запусков: ${runs.length}` : 'этапы появятся после запуска'}</span>
-          </div>
+      <div className="agent-detail-drawer">
+        {showPipeline && (
+          <section className="agent-detail-section">
+            <div className="pane-header">
+              <span>КОНВЕЙЕР</span>
+              <span className="pane-sub">{runs.length ? `запусков: ${runs.length}` : 'этапы появятся после запуска'}</span>
+            </div>
           <div className="conveyor-feed">
             {runs.length === 0 ? (
               <div className="conveyor-empty">
@@ -819,12 +766,16 @@ export default function AgentView(props: {
               ))
             )}
           </div>
+          </section>
+        )}
+
+        {showEditor && (
+          <section className="agent-detail-section">
           <div className="pane-header">
             <span>ФАЙЛ</span>
             <div className="pane-header-actions">
               <span className="pane-sub">{activeFile?.name}</span>
               {exportEnabled && <button className="btn ghost" style={{ padding: '4px 10px', fontSize: 11 }} onClick={onExport}>Скачать</button>}
-              <button className="pane-btn" title="Скрыть панель файла" onClick={() => setHideRight(true)}>»</button>
             </div>
           </div>
           <div className="file-tabs">
@@ -849,7 +800,7 @@ export default function AgentView(props: {
               </span>
             )}
           </div>
-          <div className="code-view" style={{ flex: hideTerminal ? 1 : undefined }}>
+          <div className="code-view" style={{ maxHeight: 420 }}>
             {activeFile ? (
               htmlPreview && /\.html?$/i.test(activeFile.name) ? (
                 <iframe title="Предпросмотр HTML" className="html-preview-frame" sandbox="allow-scripts" srcDoc={activeFile.content} />
@@ -868,19 +819,19 @@ export default function AgentView(props: {
               <div style={{ padding: 16, color: 'var(--text-dim)' }}>Файл не выбран</div>
             )}
           </div>
+          </section>
+        )}
 
-          {!hideTerminal && <div className="resize-handle resize-handle-h" onMouseDown={startTerminalResize} title="Потяни, чтобы изменить высоту терминала" />}
+        {showTerminal && (
+          <section className="agent-detail-section">
           <div className="pane-header terminal-header">
             <span>ТЕРМИНАЛ</span>
             <div className="pane-header-actions">
               <span className="pane-sub">вывод</span>
-              <button className="pane-btn" title={hideTerminal ? 'Показать терминал' : 'Скрыть терминал'} onClick={() => setHideTerminal(v => !v)}>
-                {hideTerminal ? '▴' : '▾'}
-              </button>
             </div>
           </div>
-          {!hideTerminal && (
-            <div className="terminal" ref={termRef} onScroll={handleTermScroll} style={{ height: terminalH, minHeight: terminalH }}>
+          {(
+            <div className="terminal" ref={termRef} onScroll={handleTermScroll} style={{ height: 200 }}>
               {terminalLines.map((line, i) => {
                 let cls = '';
                 if (line.startsWith('[error]')) cls = 'err';
@@ -922,8 +873,9 @@ export default function AgentView(props: {
               </div>
             )}
           </div>
-        </div>
-      )}
+          </section>
+        )}
+      </div>
     </div>
   );
 }

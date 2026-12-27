@@ -2297,3 +2297,50 @@ body, .app-shell, .content, .sidebar, .statusbar, .chat-messages, .composer, .ag
 [data-theme="light"] ::-webkit-scrollbar-thumb { background: #d4d4d4; border: 3px solid transparent; background-clip: padding-box; }
 [data-theme="light"] .ny-garland { opacity: .3; }
 [data-theme="light"] .persistent-eye-top .eye-indicator-canvas { filter: contrast(1.3) saturate(1.15); }
+
+/* ================= v0.5.41: агент одним чатом (как в OpenCode) =================
+   Слева — только компактный «Проект» с файлами; этапы конвейера, редактор,
+   терминал и запуск открываются разворачиваемыми секциями под лентой,
+   а не отдельными колонками справа. */
+.agent-layout {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 0;
+}
+.agent-left {
+  width: 240px;
+  min-width: 180px;
+  max-width: 300px;
+  flex: 0 0 auto;
+  border-right: 1px solid var(--border-soft);
+  overflow-y: auto;
+}
+.agent-center {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.agent-detail-drawer {
+  border-top: 1px solid var(--border-soft);
+  max-height: 52vh;
+  overflow-y: auto;
+  flex-shrink: 0;
+  background: color-mix(in srgb, var(--bg-soft) 55%, transparent);
+}
+.agent-detail-section {
+  border-bottom: 1px solid var(--border-soft);
+  animation: nx-fade-up 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.agent-detail-section:last-child { border-bottom: none; }
+.agent-detail-drawer .conveyor-feed {
+  max-height: none;
+  border-bottom: none;
+}
+.agent-detail-drawer .code-view { max-height: 420px; overflow: auto; }
+.agent-detail-drawer .terminal { height: 200px; }
+@media (max-width: 980px) {
+  .agent-left { display: none; }
+  .agent-detail-drawer { max-height: 44vh; }
+}
