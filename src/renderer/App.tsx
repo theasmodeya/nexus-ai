@@ -207,6 +207,7 @@ export default function App() {
     prevChatSessionRef.current = activeSessionId;
   }, [activeSessionId]);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [agentChatGenerating, setAgentChatGenerating] = useState(false);
   const [chatAttachments, setChatAttachments] = useState<Attachment[]>([]);
   const [eyeReading, setEyeReading] = useState<{ until: number; durationMs: number } | null>(null);
   const [agentAttachments, setAgentAttachments] = useState<Attachment[]>([]);
@@ -679,7 +680,8 @@ export default function App() {
     // Защита: если сюда случайно прилетел параметр события клика (кнопка без обёртки) — не падаем, берём текст из поля.
     const hasOverride = typeof overrideText === 'string';
     let text = (hasOverride ? (overrideText as string) : input).trim();
-    if (!text || isGenerating) return;
+    const isAgentChat = targetSession?.mode === 'agent';
+    if (!text || (isAgentChat ? agentChatGenerating : isGenerating)) return;
     // OpenCode-стиль JS-плагины: хук chat.message может изменить текст перед отправкой
     try {
       const hookIds = settings.plugins.filter((p) => p.enabled && !p.error && p.format === 'opencode-js' && (p.contributes?.hooks || []).includes('chat.message')).map((p) => p.id);
@@ -718,7 +720,7 @@ export default function App() {
     }));
     setInput('');
     setChatAttachments([]);
-    setIsGenerating(true);
+    if (isAgentChat) setAgentChatGenerating(true); else setIsGenerating(true);
     const startedAt = Date.now();
     const readDurationMs = readingDurationMs(text, settings.eyeReadingShortSec, settings.eyeReadingLongSec);
     const readUntil = startedAt + readDurationMs;
@@ -911,7 +913,7 @@ export default function App() {
       if (isCurrent()) {
         chatRunRef.current = null;
         setEyeReading(null);
-        setIsGenerating(false);
+        if (isAgentChat) setAgentChatGenerating(false); else setIsGenerating(false);
       }
     }
   }
@@ -2476,7 +2478,7 @@ export default function App() {
               onPipelineModeChange={setPipelineMode}
               onRun={handleRunPipeline}
               onStopPipeline={stopPipeline}
-              busy={agentBusy}
+              busy={agentBusy || agentChatGenerating}
               runs={pipelineRuns.filter((r) => r.sessionId && r.sessionId === (activeSession?.id || activeSessionId))}
               openFiles={openFiles}
               activeFile={activeFile}

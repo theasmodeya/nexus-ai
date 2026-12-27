@@ -23,7 +23,7 @@ describe('classifyTaskIntent', () => {
 
   it('respects explicit modes', () => {
     expect(classifyTaskIntent('напиши калькулятор на C++', 'chat')).toBe('chat');
-    expect(classifyTaskIntent('привет', 'plan')).toBe('plan');
+    expect(classifyTaskIntent('привет', 'plan')).toBe('chat');
     expect(classifyTaskIntent('привет', 'build')).toBe('chat');
   });
 });

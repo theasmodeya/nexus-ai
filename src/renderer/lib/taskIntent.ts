@@ -7,11 +7,14 @@ const questionWords = /(^|\b)(привет|здравств|как дела|чт
 
 export function classifyTaskIntent(task: string, mode?: 'build' | 'plan' | 'chat'): TaskIntentKind {
   if (mode === 'chat') return 'chat';
-  if (mode === 'plan') return 'plan';
   const text = String(task || '').trim();
   const lower = text.toLowerCase();
   if (!text) return 'chat';
+  // Обычный разговор (приветствие, вопрос) никогда не превращается в код,
+  // даже если в интерфейсе выбран Build: explicit-скилл/явная код-задача ниже побеждает.
   if (questionWords.test(lower) && !codeVerbs.test(lower) && !codeExt.test(text) && !langWords.test(lower)) return 'chat';
+  if (mode === 'plan') return 'plan';
+  if (mode === 'build') return 'code';
   if (codeExt.test(text) || langWords.test(lower) || codeVerbs.test(lower) || fileWords.test(lower)) {
     return text.length < 80 && /(план|спланируй|составь план)/i.test(lower) ? 'plan' : 'code';
   }
