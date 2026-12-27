@@ -138,7 +138,7 @@ export interface PipelineStageResult {
   finishedAt?: number;
 }
 
-export type PipelineKind = 'build' | 'plan';
+export type PipelineKind = 'chat' | 'build' | 'plan';
 
 export interface PipelineRun {
   id: string;

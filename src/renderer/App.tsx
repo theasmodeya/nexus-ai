@@ -24,6 +24,7 @@ import { getChangelog } from './lib/changelog';
 import { DEFAULT_PLUGINS, DEFAULT_SETTINGS, LEGACY_AGENT_PROMPTS, createSession, uid } from './lib/defaults';
 import { getDemoResponse, runPipeline, detectLanguageAndFile, extractCode, parseMultiFileOutput, stageLabelFor } from './lib/pipeline';
 import { AGENT_PRESETS, pickAgentsFromModelReply, presetToAgent } from './lib/agentPresets';
+import { classifyTaskIntent } from './lib/taskIntent';
 import { collectMcpCommands, collectPluginCommands, collectSkillCommands, manifestToPluginDef, pluginHookEnabled } from './lib/plugins';
 import { computeLineDiff } from './lib/diff';
 import { MAX_ATTACHMENTS_PER_MESSAGE, filesToAttachments } from './lib/attachments';
@@ -404,7 +405,7 @@ export default function App() {
         setActiveSessionId(saved.activeSessionId || (saved.sessions?.[0]?.id ?? null));
         const ui: any = (saved as any).agentUi;
         if (ui) {
-          if (ui.pipelineMode === 'plan' || ui.pipelineMode === 'build') setPipelineMode(ui.pipelineMode);
+          if (ui.pipelineMode === 'plan' || ui.pipelineMode === 'build' || ui.pipelineMode === 'chat') setPipelineMode(ui.pipelineMode);
           if (Array.isArray(ui.pipelineRuns)) setPipelineRuns(ui.pipelineRuns.slice(0, 20));
           if (Array.isArray(ui.openFiles)) setOpenFiles(ui.openFiles); // пустой массив уважаем: пользователь мог закрыть все вкладки
           if (typeof ui.selectedFileName === 'string') setSelectedFileName(ui.selectedFileName);
@@ -674,7 +675,7 @@ export default function App() {
     }
   }
 
-  async function handleSendChat(overrideText?: string, overrideHistory?: Message[], overrideAttachments?: Attachment[]) {
+  async function handleSendChat(overrideText?: string, overrideHistory?: Message[], overrideAttachments?: Attachment[], targetSession?: ChatSession | null) {
     // Защита: если сюда случайно прилетел параметр события клика (кнопка без обёртки) — не падаем, берём текст из поля.
     const hasOverride = typeof overrideText === 'string';
     let text = (hasOverride ? (overrideText as string) : input).trim();
@@ -689,9 +690,9 @@ export default function App() {
       }
     } catch {}
     if (!text) return;
-    let session = activeSession;
-    if (!session || session.mode !== 'chat') {
-      session = ensureSessionForMode('chat');
+    let session = targetSession || activeSession;
+    if (!session) {
+      session = ensureSessionForMode(targetSession ? targetSession.mode : 'chat');
     }
     if (compareOn && !hasOverride) {
       setInput('');
@@ -1010,6 +1011,23 @@ export default function App() {
     if (!task || agentBusy) return;
     let session = activeSession;
     if (!session || session.mode !== 'agent') session = ensureSessionForMode('agent');
+
+    // OpenCode как есть: в агенте обычное сообщение — обычный чатовый ответ
+    // в этой же сессии, без конвейера и без кода. Явный режим Chat — тоже чат.
+    {
+      const modeForIntent = kindOverride || pipelineMode;
+      const intent = classifyTaskIntent(task, modeForIntent);
+      if (intent === 'chat') {
+        const sess = session!;
+        const history = sess.messages;
+        setAgentInput('');
+        const sent = agentAttachments;
+        setAgentAttachments([]);
+        setTerminalLines((prev) => [...prev, `> Чат: ${task}`]);
+        await handleSendChat(task, history, sent, sess);
+        return;
+      }
+    }
 
     const userMsg: Message = { id: uid('m'), role: 'user', content: task, createdAt: Date.now() };
     updateSession(session.id, (s) => ({
@@ -2581,7 +2599,7 @@ export default function App() {
             <div className="modal-title">⌨️ Горячие клавиши</div>
             <div className="shortcuts-list">
               <div><kbd>Ctrl+K</kbd> — командная палитра (сессии, модели, действия)</div>
-              <div><kbd>Shift+Tab</kbd> — переключить Build / Plan (в агенте)</div>
+              <div><kbd>Shift+Tab</kbd> — цикл Chat → Plan → Build (в агенте)</div>
               <div><kbd>Enter</kbd> — отправить сообщение · <kbd>Shift+Enter</kbd> — новая строка</div>
               <div><kbd>Ctrl+V</kbd> — вставить картинку в чат/агента</div>
               <div><kbd>@файл</kbd> — подставить файл проекта в задачу агента</div>

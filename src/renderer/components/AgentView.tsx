@@ -302,6 +302,7 @@ export default function AgentView(props: {
   const [runInput, setRunInput] = useState('');
   const monacoLanguage = (activeFile?.lang || 'cpp') === 'bash' ? 'shell' : activeFile?.lang || 'cpp';
   const isPlan = pipelineMode === 'plan';
+  const isChatMode = pipelineMode === 'chat';
   const endRef = useRef<HTMLDivElement | null>(null);
   const feedRef = useRef<HTMLDivElement | null>(null);
   const stickFeedRef = useRef(true);
@@ -351,10 +352,13 @@ export default function AgentView(props: {
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
-    // Shift+Tab — переключатель Build/Plan как в OpenCode (не во время работы конвейера)
+    // Shift+Tab — цикл режимов как в OpenCode: Chat → Plan → Build
     if (e.key === 'Tab' && e.shiftKey) {
       e.preventDefault();
-      if (!busy) onPipelineModeChange(isPlan ? 'build' : 'plan');
+      if (!busy) {
+        const next: PipelineKind = pipelineMode === 'chat' ? 'plan' : pipelineMode === 'plan' ? 'build' : 'chat';
+        onPipelineModeChange(next);
+      }
       return;
     }
     // Ctrl+A выделяет только текст этого поля, а не весь текст программы
@@ -443,14 +447,24 @@ export default function AgentView(props: {
         <div className="pane-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <span>ЧАТ АГЕНТА</span>
-            <span className="pane-sub">{isPlan ? 'план под чатом, код не меняется' : 'этапы под чатом'}</span>
+            <span className="pane-sub">{isChatMode ? 'обычный чат, без конвейера' : isPlan ? 'план под чатом, код не меняется' : 'этапы под чатом'}</span>
           </div>
           <div className="pipeline-mode-switch pipeline-mode-switch--pill" role="tablist" aria-label="Режим агента">
-            <span className="pipeline-mode-pill" data-side={isPlan ? 'plan' : 'build'} aria-hidden="true" />
+            <span className="pipeline-mode-pill" data-side={isChatMode ? 'chat' : isPlan ? 'plan' : 'build'} aria-hidden="true" />
             <button
               role="tab"
-              aria-selected={!isPlan}
-              className={`pipeline-mode-btn ${!isPlan ? 'active' : ''}`}
+              aria-selected={isChatMode}
+              className={`pipeline-mode-btn ${isChatMode ? 'active chat' : ''}`}
+              disabled={busy}
+              title="Chat: обычный разговор, нейросеть отвечает текстом без конвейера и кода (Shift+Tab)"
+              onClick={() => onPipelineModeChange('chat')}
+            >
+              💬 Chat
+            </button>
+            <button
+              role="tab"
+              aria-selected={!isPlan && !isChatMode}
+              className={`pipeline-mode-btn ${!isPlan && !isChatMode ? 'active' : ''}`}
               disabled={busy}
               title="Build: агент пишет и исправляет код, финальный код попадает в файл (Shift+Tab)"
               onClick={() => onPipelineModeChange('build')}
@@ -479,8 +493,12 @@ export default function AgentView(props: {
         <div className="agent-chat-messages" ref={feedRef} onScroll={handleFeedScroll}>
           {!session || session.messages.length === 0 ? (
             <div className="agent-empty">
-              <div className="agent-empty-title">{isPlan ? 'Режим Plan 📐' : 'Режим Build 🔨'}</div>
-              {isPlan ? (
+              <div className="agent-empty-title">{isChatMode ? 'Режим Chat 💬' : isPlan ? 'Режим Plan 📐' : 'Режим Build 🔨'}</div>
+              {isChatMode ? (
+                <div className="agent-empty-text">
+                  Обычный разговор прямо в ленте агента: нейросеть отвечает текстом, конвейер не запускается и код не пишется — как в OpenCode. Нужен код — переключись в Build (Shift+Tab), нужен план — в Plan.
+                </div>
+              ) : isPlan ? (
                 <div className="agent-empty-text">
                   Агент <b>ничего не меняет в коде</b> — только работает по цепочке из 3 нейросетей:
                   <ol>
@@ -597,13 +615,13 @@ export default function AgentView(props: {
               onChange={(e) => setAgentInput(e.target.value)}
               onKeyDown={onKeyDown}
               onPaste={(e) => { if (e.clipboardData?.files?.length) { e.preventDefault(); void addAgentFiles(e.clipboardData.files); } }}
-              placeholder={isPlan ? 'Опиши задачу для планирования... Например: Составь план калькулятора на C++. Файл проекта — через @' : 'Опиши задачу для агента... Например: Сделай калькулятор на C++. Файл проекта — через @ (подставится его содержимое)'}
+              placeholder={isChatMode ? 'Напиши сообщение... Например: привет, что ты умеешь?' : isPlan ? 'Опиши задачу для планирования... Например: Составь план калькулятора на C++. Файл проекта — через @' : 'Опиши задачу для агента... Например: Сделай калькулятор на C++. Файл проекта — через @ (подставится его содержимое)'}
               rows={2}
               style={{ flex: 1 }}
             />
           </div>
           <div className="agent-composer-row">
-            <span className="composer-note">{isPlan ? 'Plan: только анализ и план в plan.md, код не меняется' : 'Агент сам выберет язык по задаче · @файл подставит его содержимое в промпт'}</span>
+            <span className="composer-note">{isChatMode ? 'Chat: обычный разговор без конвейера и кода' : isPlan ? 'Plan: только анализ и план в plan.md, код не меняется' : 'Агент сам выберет язык по задаче · @файл подставит его содержимое в промпт'}</span>
             {busy && onStopPipeline ? (
               <button className="btn stop-btn" onClick={onStopPipeline}>
                 ■ Остановить
@@ -613,14 +631,15 @@ export default function AgentView(props: {
                 className="btn primary"
                 onClick={() => {
                   if (!agentInput.trim()) {
-                    setAgentInput('Составь план: ');
+                    if (isChatMode) return;
+                    setAgentInput(isPlan ? 'Составь план: ' : 'Сделай: ');
                     return;
                   }
                   onRun();
                 }}
                 disabled={busy}
               >
-                {busy ? (isPlan ? 'План строится...' : 'Конвейер работает...') : (isPlan ? 'Составить план' : 'Запустить конвейер')}
+                {busy ? (isChatMode ? 'Отвечает...' : isPlan ? 'План строится...' : 'Конвейер работает...') : (isChatMode ? 'Отправить' : isPlan ? 'Составить план' : 'Запустить конвейер')}
               </button>
             )}
           </div>
