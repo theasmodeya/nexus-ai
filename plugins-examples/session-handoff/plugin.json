@@ -3,7 +3,7 @@
   "name": "Handoff: сводка сессии",
   "version": "1.0.0",
   "description": "Команды для аккуратной передачи работы в новую сессию/чат: задача, решения, файлы, следующий шаг. Идея: joshuadavidthomas/opencode-handoff (OpenCode).",
-  "author": "Nexus AI Examples",
+  "author": "Onixs AI Examples",
   "permissions": ["commands"],
   "contributes": {
     "commands": [

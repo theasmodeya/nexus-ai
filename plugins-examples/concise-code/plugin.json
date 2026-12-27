@@ -3,7 +3,7 @@
   "name": "Краткий код (Chisle-style)",
   "version": "1.0.0",
   "description": "Команды в духе Chisle: короткие ответы без воды и правило «самый маленький рабочий код». Идея: JayPokale/Chisle (OpenCode).",
-  "author": "Nexus AI Examples",
+  "author": "Onixs AI Examples",
   "permissions": ["commands"],
   "contributes": {
     "commands": [

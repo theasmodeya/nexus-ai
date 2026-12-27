@@ -3,7 +3,7 @@
   "name": "Ленивый сеньор: минимум кода (Ponytail-style)",
   "version": "1.0.0",
   "description": "Стиль «лучший код — тот, что не написан»: сначала стандартная библиотека и готовые решения, потом минимальный свой код без лишних абстракций. Идея: ponytail (OpenCode-сообщество).",
-  "author": "Nexus AI Examples",
+  "author": "Onixs AI Examples",
   "permissions": ["commands"],
   "contributes": {
     "commands": [

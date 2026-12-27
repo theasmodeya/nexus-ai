@@ -1,4 +1,4 @@
-﻿// Веб-страница телефона: её отдаёт сервер Nexus на компьютере (главная страница).
+﻿// Веб-страница телефона: её отдаёт сервер Onix на компьютере (главная страница).
 // Позже это же API будет использовать нативное приложение (Android/iOS).
 export const PHONE_WEB_HTML = `<!doctype html>
 <html lang="ru"><head><meta charset="utf-8">
@@ -54,7 +54,7 @@ button{font:inherit;cursor:pointer}
 <body>
 <div id="pair">
   <h1>Onix на телефоне</h1>
-  <p>Открой Nexus на компьютере, включи плагин «Телефон» и введи код из пяти квадратиков. Код обновляется по расписанию, телефон после подключения остаётся на связи.</p>
+  <p>Открой Onix на компьютере, включи плагин «Телефон» и введи код из пяти квадратиков. Код обновляется по расписанию, телефон после подключения остаётся на связи.</p>
   <div class="boxes" id="boxes">
     <input maxlength="1" autocomplete="off" autocapitalize="characters" inputmode="text">
     <input maxlength="1" autocomplete="off" autocapitalize="characters" inputmode="text">
@@ -143,7 +143,7 @@ async function tryPair(){
     setPairMsg('Подключено ✓', 'ok');
     setTimeout(function(){ enterApp(); }, 650);
   } catch(e){
-    setPairMsg('Нет связи с компьютером. Телефон и комп в одной сети или Nexus запущен?', 'err');
+    setPairMsg('Нет связи с компьютером. Телефон и комп в одной сети или Onix запущен?', 'err');
   }
 }
 
@@ -196,7 +196,7 @@ async function renderChats(){
     var data = await res.json();
     view.innerHTML='';
     var fresh=document.createElement('button'); fresh.className='session';
-    fresh.innerHTML='<b>+ Новый чат</b><span>начни диалог с Nexus на компьютере</span>';
+    fresh.innerHTML='<b>+ Новый чат</b><span>начни диалог с Onix на компьютере</span>';
     fresh.onclick=function(){ createChat(); };
     view.appendChild(fresh);
     var chats = data.chats || [];
@@ -212,7 +212,7 @@ async function renderChats(){
       view.appendChild(b);
     });
   } catch(e){
-    view.innerHTML='<div class="empty">Нет связи с компьютером.<br>Проверь, что Nexus запущен и плагин «Телефон» включён.</div>';
+    view.innerHTML='<div class="empty">Нет связи с компьютером.<br>Проверь, что Onix запущен и плагин «Телефон» включён.</div>';
   }
 }
 async function createChat(){

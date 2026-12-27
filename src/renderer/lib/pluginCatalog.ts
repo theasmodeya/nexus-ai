@@ -1,5 +1,5 @@
 /**
- * Каталог плагинов Nexus: встроенный список + опциональный внешний индекс (JSON по HTTPS).
+ * Каталог плагинов Onix: встроенный список + опциональный внешний индекс (JSON по HTTPS).
  * Записи с bundledExample / manifestUrl устанавливаются в один клик:
  * bundled — из папки plugins-examples внутри приложения,
  * manifestUrl — скачивается plugin.json и проходит валидацию в main-процессе.
@@ -197,11 +197,11 @@ export const BUNDLED_CATALOG: CatalogEntry[] = [
     tags: ['opencode', 'javascript', 'slash', 'хуки'],
     bundledExample: 'opencode-style',
   },
-  // --- Идеи с GitHub: напрямую в Nexus не ставятся (нужен JS/MCP), но подходят как референс для будущих адаптаций ---
+  // --- Идеи с GitHub: напрямую в Onix не ставятся (нужен JS/MCP), но подходят как референс для будущих адаптаций ---
   {
     id: 'idea-warcraft-notifications',
     name: 'Warcraft-звуки при завершении задачи 🔔',
-    description: 'Прикольный плагин OpenCode: вместо тихого уведомления — фирменные звуки Warcraft, когда агент закончил работу. В Nexus понадобится звуковой хук при завершении.',
+    description: 'Прикольный плагин OpenCode: вместо тихого уведомления — фирменные звуки Warcraft, когда агент закончил работу. В Onix понадобится звуковой хук при завершении.',
     category: 'Идеи с GitHub',
     tags: ['звук', 'уведомления', 'фан'],
     fun: true,
@@ -228,7 +228,7 @@ export const BUNDLED_CATALOG: CatalogEntry[] = [
   {
     id: 'idea-context7',
     name: 'Context7: свежая документация библиотек',
-    description: 'Официальный плагин документации: агент смотрит актуальные доки библиотек, а не выдумывает API по памяти. Для Nexus нужен MCP.',
+    description: 'Официальный плагин документации: агент смотрит актуальные доки библиотек, а не выдумывает API по памяти. Для Onix нужен MCP.',
     category: 'Идеи с GitHub',
     tags: ['документация', 'mcp', 'библиотеки'],
     sourceUrl: 'https://github.com/upstash/context7',
@@ -252,7 +252,7 @@ export const BUNDLED_CATALOG: CatalogEntry[] = [
   {
     id: 'idea-agent-notifications',
     name: 'Уведомления о завершении/ошибках (Win/Mac/Linux)',
-    description: 'Десктопные и webhook-уведомления, когда сессия завершилась, спросила разрешения или упала с ошибкой — даже если окно Nexus свёрнуто.',
+    description: 'Десктопные и webhook-уведомления, когда сессия завершилась, спросила разрешения или упала с ошибкой — даже если окно Onix свёрнуто.',
     category: 'Идеи с GitHub',
     tags: ['уведомления', 'windows'],
     sourceUrl: 'https://github.com/777genius/agent-notifications',
@@ -260,7 +260,7 @@ export const BUNDLED_CATALOG: CatalogEntry[] = [
   {
     id: 'idea-failover',
     name: 'Failover: ротация нескольких API-ключей',
-    description: 'Плагин OpenCode с автоматической ротацией ключей провайдеров при rate-limit: ключ в карантине — запросы идут следующим. У Nexus сейчас по одному ключу на провайдера.',
+    description: 'Плагин OpenCode с автоматической ротацией ключей провайдеров при rate-limit: ключ в карантине — запросы идут следующим. У Onix сейчас по одному ключу на провайдера.',
     category: 'Идеи с GitHub',
     tags: ['ключи', 'rate-limit', 'провайдеры'],
     sourceUrl: 'https://github.com/bulutmuf/opencode-failover',
@@ -268,7 +268,7 @@ export const BUNDLED_CATALOG: CatalogEntry[] = [
   {
     id: 'idea-oh-my-opencode',
     name: 'Oh My OpenCode: оркестрация субагентами',
-    description: 'Большой плагин OpenCode: фоновые агенты, LSP/AST-инструменты и готовые роли. У Nexus уже есть конвейер из трёх моделей — идеи параллельных задач оттуда сильные.',
+    description: 'Большой плагин OpenCode: фоновые агенты, LSP/AST-инструменты и готовые роли. У Onix уже есть конвейер из трёх моделей — идеи параллельных задач оттуда сильные.',
     category: 'Идеи с GitHub',
     tags: ['субагенты', 'оркестрация', 'lsp'],
     sourceUrl: 'https://github.com/code-yeongyu/oh-my-opencode',

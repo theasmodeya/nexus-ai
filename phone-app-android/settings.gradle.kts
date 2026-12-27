@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "NexusPhone"
+rootProject.name = "OnixPhone"
 include(":app")

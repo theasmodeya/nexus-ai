@@ -182,12 +182,12 @@ object Api {
 
     /**
      * Последний релиз на GitHub и APK телефона из его ассетов.
-     * Ищем файл вида Nexus-AI-Phone-Android-X.Y.Z.apk; версию берём из имени файла,
+     * Ищем файл вида Onixs-AI-Phone-Android-X.Y.Z.apk; версию берём из имени файла,
      * если не нашлась — из тега релиза.
      */
     fun latestAndroidRelease(): GithubRelease? {
         val conn = open("https://api.github.com", "/repos/theasmodeya/nexus-ai/releases/latest", "", "GET", null)
-        conn.setRequestProperty("User-Agent", "NexusAI-Phone")
+        conn.setRequestProperty("User-Agent", "OnixsAI-Phone")
         conn.setRequestProperty("Accept", "application/vnd.github+json")
         val text = readBody(conn)
         if (conn.responseCode !in 200..299) return null

@@ -427,7 +427,7 @@ export default function PluginsPage(props: {
                               {busied ? '⏳ Обновляем…' : `Обновить до v${entry.version}`}
                             </button>
                           ) : (
-                            <span className="small-muted" style={{ marginTop: 0 }}>уже в Nexus</span>
+                            <span className="small-muted" style={{ marginTop: 0 }}>уже в Onix</span>
                           )
                         ) : installable ? (
                           <button className="btn primary" style={{ padding: '6px 12px', fontSize: 12 }} disabled={!hasDesktop || busied} onClick={() => void installCatalogEntry(entry)} title={entry.bundledExample ? 'Установить встроенный пак из приложения' : 'Скачать plugin.json по HTTPS и установить'}>

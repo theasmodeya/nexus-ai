@@ -65,7 +65,7 @@ class ScanActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val root = FrameLayout(this)
-        root.setBackgroundColor(Color.parseColor("#0F1115")) // фон как в десктопном Nexus
+        root.setBackgroundColor(Color.parseColor("#0F1115")) // фон как в десктопном Onixs
         val previewView = PreviewView(this)
         root.addView(previewView, FrameLayout.LayoutParams(-1, -1))
 

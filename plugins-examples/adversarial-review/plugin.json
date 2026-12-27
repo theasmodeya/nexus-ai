@@ -3,7 +3,7 @@
   "name": "Адвокат дьявола (Adversarial Review)",
   "version": "1.0.0",
   "description": "Жёсткое ревью как у атакующего: ищи слабые места, граничные случаи и дыры безопасности до того, как это сделает кто-то другой. Идея: capyBearista/opencode-plugins (OpenCode).",
-  "author": "Nexus AI Examples",
+  "author": "Onixs AI Examples",
   "permissions": ["commands"],
   "contributes": {
     "commands": [

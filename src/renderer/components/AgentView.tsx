@@ -733,7 +733,7 @@ export default function AgentView(props: {
       </div>
     )}
     <div className="tree-group">
-      <div className="tree-folder">📁 nexus-workspace</div>
+      <div className="tree-folder">📁 onix-workspace</div>
       <div className="tree-files">
         {openFiles.map((f) => (
           <button key={f.name} className={`tree-file ${f.name === selectedFileName ? 'active' : ''}`} onClick={() => setSelectedFileName(f.name)}>

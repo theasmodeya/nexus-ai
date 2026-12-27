@@ -68,7 +68,7 @@ contextBridge.exposeInMainWorld('nexus', {
   },
 });
 
-export type NexusAPI = {
+export type OnixAPI = {
   store: {
     get: (key: string) => Promise<unknown>;
     set: (key: string, value: unknown) => Promise<boolean>;

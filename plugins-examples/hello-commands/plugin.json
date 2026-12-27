@@ -3,7 +3,7 @@
   "name": "Привет-команды",
   "version": "0.1.0",
   "description": "Ещё один пример: добавляет быстрые команды в обычный чат.",
-  "author": "Nexus AI Examples",
+  "author": "Onixs AI Examples",
   "permissions": ["commands"],
   "contributes": {
     "commands": [

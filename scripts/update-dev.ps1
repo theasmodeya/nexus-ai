@@ -1,4 +1,4 @@
-# Nexus AI: update from source (dev channel).
+# Onix: update from source (dev channel).
 # Launched by the "Update (dev)" button: the app closes, this script
 # updates dependencies, rebuilds and starts the app again.
 # NOTE: keep this file ASCII-only. Windows PowerShell 5.1 reads .ps1 files
@@ -15,7 +15,7 @@ try {
 } catch {}
 
 Write-Host ''
-Write-Host '=== Nexus AI: update (dev) ===' -ForegroundColor Cyan
+Write-Host '=== Onix: update (dev) ===' -ForegroundColor Cyan
 Write-Host "Project folder: $Root"
 Write-Host ''
 
@@ -49,10 +49,10 @@ Write-Host '4) Rebuilding (renderer + electron)...'
 npm run build
 
 Write-Host ''
-Write-Host '5) Starting Nexus AI...' -ForegroundColor Green
+Write-Host '5) Starting Onix...' -ForegroundColor Green
 Write-Host '    (close this window or press Ctrl+C here to stop the app)'
 Write-Host ''
 npm run dev
 
 Write-Host ''
-Write-Host 'Nexus AI stopped. This window can be closed.' -ForegroundColor Cyan
+Write-Host 'Onix stopped. This window can be closed.' -ForegroundColor Cyan

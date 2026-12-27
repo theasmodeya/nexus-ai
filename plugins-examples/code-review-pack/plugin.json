@@ -3,7 +3,7 @@
   "name": "Code Review Pack (адаптация идеи opencode-review)",
   "version": "1.0.0",
   "description": "Готовые команды структурированного ревью кода: качество, безопасность, производительность, тесты. Идея: sun-praise/opencode-review (OpenCode).",
-  "author": "Nexus AI Examples",
+  "author": "Onixs AI Examples",
   "permissions": ["commands"],
   "contributes": {
     "commands": [

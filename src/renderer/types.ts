@@ -288,7 +288,7 @@ export interface AppSettings {
   lastSeenVersion?: string;
 }
 
-export interface NexusStoreShape {
+export interface OnixStoreShape {
   settings: AppSettings;
   sessions: ChatSession[];
   activeSessionId: string | null;

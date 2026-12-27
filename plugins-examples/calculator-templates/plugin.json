@@ -3,7 +3,7 @@
   "name": "Шаблоны калькуляторов",
   "version": "1.0.0",
   "description": "Пример пользовательского плагина: добавляет команды-примеры задач и шаблоны калькулятора для C++, Python и C#.",
-  "author": "Nexus AI Examples",
+  "author": "Onixs AI Examples",
   "permissions": ["commands", "templates"],
   "contributes": {
     "commands": [

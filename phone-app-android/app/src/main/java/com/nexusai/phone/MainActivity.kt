@@ -107,7 +107,7 @@ class MainActivity : Activity() {
             val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1)
             if (id == -1L || id != downloadId) return
             try {
-                val file = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Nexus-AI-update.apk")
+                val file = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Onixs-AI-update.apk")
                 val uri = FileProvider.getUriForFile(this@MainActivity, packageName + ".fileprovider", file)
                 val install = Intent(Intent.ACTION_VIEW).apply {
                     setDataAndType(uri, "application/vnd.android.package-archive")
@@ -124,7 +124,7 @@ class MainActivity : Activity() {
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
     /**
-     * Темы оформления. База у всех — палитра десктопного Nexus
+     * Темы оформления. База у всех — палитра десктопного Onixs
      * (styles.css: --bg #0f1115, --bg-panel #171b24, --border #2a3142,
      * --text #e6e9ef, --accent #7c8cff). Меняется только акцент.
      */
@@ -145,7 +145,7 @@ class MainActivity : Activity() {
             "graphite" -> {
                 C_ACCENT = Color.parseColor("#9AA3B2"); C_ACCENT2 = Color.parseColor("#E6E9EF")
             }
-            else -> { // violet = дефолт десктопа Nexus: акцент #7c8cff, логотип -> #4ad6a3
+            else -> { // violet = дефолт десктопа Onixs: акцент #7c8cff, логотип -> #4ad6a3
                 C_ACCENT = Color.parseColor("#7C8CFF"); C_ACCENT2 = Color.parseColor("#4AD6A3")
             }
         }
@@ -181,7 +181,7 @@ class MainActivity : Activity() {
         return d
     }
 
-    /** Пилюльная кнопка в стиле Claude/Nexus: тёмная или акцентная, радиус «таблетка». */
+    /** Пилюльная кнопка в стиле Claude/Onixs: тёмная или акцентная, радиус «таблетка». */
     private fun pillButton(text: String, primary: Boolean = false): TextView {
         val t = TextView(this)
         t.text = text
@@ -372,7 +372,7 @@ class MainActivity : Activity() {
         }
         col.addView(sparkle)
 
-        val title = label("Nexus AI на телефоне", 26f, C_ACCENT, true)
+        val title = label("Onixs AI на телефоне", 26f, C_ACCENT, true)
         title.gravity = Gravity.CENTER
         col.addView(title, matchParams())
         val sub = label("Компьютер — хозяин. Включи на нём плагин «Телефон» и введи код из пяти квадратиков (или наведи камеру на QR). Телефон останется на связи, пока ты не завершишь сессию на компьютере.", 15f, C_MUTED)
@@ -616,7 +616,7 @@ class MainActivity : Activity() {
         header.orientation = LinearLayout.HORIZONTAL
         header.setPadding(dp(16), dp(14), dp(16), dp(10))
         header.addView(heroBadge(36, 17f))
-        val logo = label("Nexus AI", 19f, C_TEXT, true)
+        val logo = label("Onixs AI", 19f, C_TEXT, true)
         logo.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
         header.addView(logo)
         val themeBtn = button("🎨", C_PANEL)
@@ -782,10 +782,10 @@ class MainActivity : Activity() {
         try {
             val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
             val req = DownloadManager.Request(Uri.parse(release.apkUrl))
-                .setTitle("Nexus AI " + release.tag)
-                .setDescription("Обновление телефона Nexus AI")
+                .setTitle("Onixs AI " + release.tag)
+                .setDescription("Обновление телефона Onixs AI")
                 .setMimeType("application/vnd.android.package-archive")
-                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "Nexus-AI-update.apk")
+                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "Onixs-AI-update.apk")
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             downloadId = dm.enqueue(req)
             Toast.makeText(this, "Скачиваю обновление с GitHub…", Toast.LENGTH_LONG).show()
@@ -865,7 +865,7 @@ class MainActivity : Activity() {
             } catch (e: Exception) {
                 runOnUiThread {
                     chatsListBox.removeAllViews()
-                    chatsListBox.addView(label("Нет связи с компьютером. Проверьте, что Nexus запущен и плагин «Телефон» включён.", 15f, C_MUTED))
+                    chatsListBox.addView(label("Нет связи с компьютером. Проверьте, что Onixs запущен и плагин «Телефон» включён.", 15f, C_MUTED))
                 }
             }
         }.start()

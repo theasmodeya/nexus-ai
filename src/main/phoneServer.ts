@@ -328,9 +328,9 @@ async function handleSendMessage(req: http.IncomingMessage, res: http.ServerResp
   let acc = '';
   let errorText = '';
   try {
-    if (!provider || !model) throw new Error('На компьютере не выбрана модель. Откройте Nexus и выберите модель сверху.');
+    if (!provider || !model) throw new Error('На компьютере не выбрана модель. Откройте Onix и выберите модель сверху.');
     if (!providerHasKey(provider)) {
-      const demo = `Демо-ответ (на компьютере для ${provider.name} не задан API-ключ).\n\nТы написал: «${text}»\n\nЗадай ключ в Nexus на компьютере (Настройки → API-ключи) — и ответы с телефона будут настоящими.`;
+      const demo = `Демо-ответ (на компьютере для ${provider.name} не задан API-ключ).\n\nТы написал: «${text}»\n\nЗадай ключ в Onix на компьютере (Настройки → API-ключи) — и ответы с телефона будут настоящими.`;
       for (const word of demo.split(/(?<=\s)/)) {
         if (abort.signal.aborted) break;
         acc += word;
