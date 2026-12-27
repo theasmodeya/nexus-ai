@@ -5,6 +5,33 @@ export type ProviderId = 'gemini' | 'openai' | 'openrouter' | 'ollama' | 'anthro
 /** «Напряжение» нейросети — глубина рассуждения перед ответом (как в OpenCode). */
 export type ReasoningEffort = 'default' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
+/** MCP-коннектор (как у Claude/OpenCode): внешний сервер инструментов через stdio или HTTP. */
+export interface McpServerConfig {
+  id: string;
+  name: string;
+  enabled: boolean;
+  /** stdio: команда локального процесса; http: URL удалённого сервера. */
+  transport: 'stdio' | 'http';
+  /** Команда (stdio) — например: npx, node, python. Пусто для http. */
+  command?: string;
+  /** Аргументы команды (stdio). */
+  args?: string[];
+  /** URL сервера (http). */
+  url?: string;
+  /** Переменные окружения для stdio-процесса (только имена/значения, секреты лучше держать в env). */
+  env?: Record<string, string>;
+}
+
+/** Скилл: именованная многошаговая инструкция, вызываемая командой /скилл. */
+export interface SkillConfig {
+  id: string;
+  name: string;
+  description: string;
+  /** Шаги скилла — каждый шаг это промпт агенту/в чат. */
+  steps: string[];
+  enabled: boolean;
+}
+
 /** Подключённый телефон (сессия устройства, как в Telegram). */
 export interface PhoneDeviceInfo {
   id: string;
@@ -235,6 +262,10 @@ export interface AppSettings {
   providers: ProviderConfig[];
   agents: AgentProfile[];
   plugins: PluginDef[];
+  /** MCP-коннекторы (внешние серверы инструментов): по умолчанию выключены. */
+  mcpServers?: McpServerConfig[];
+  /** Скиллы (переиспользуемые инструкции/мульти-промпты): вызываются как /скилл. */
+  skills?: SkillConfig[];
   activeChatModel: ModelSelection;
   /** Выбранное «напряжение» нейросети для обычного чата. */
   reasoningEffort?: ReasoningEffort;

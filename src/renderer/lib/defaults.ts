@@ -467,6 +467,35 @@ export const DEFAULT_SETTINGS: AppSettings = {
   providers: DEFAULT_PROVIDERS,
   agents: DEFAULT_AGENTS,
   plugins: DEFAULT_PLUGINS,
+  mcpServers: [
+    { id: 'filesystem', name: 'Filesystem', enabled: false, transport: 'stdio', command: 'npx', args: ['-y', '@modelcontextprotocol/server-filesystem', '.'] },
+    { id: 'memory', name: 'Memory', enabled: false, transport: 'stdio', command: 'npx', args: ['-y', '@modelcontextprotocol/server-memory'] },
+    { id: 'fetch-remote', name: 'Fetch (HTTP)', enabled: false, transport: 'http', url: 'http://localhost:8000/mcp' },
+  ],
+  skills: [
+    {
+      id: 'code-review',
+      name: 'Ревью кода',
+      description: 'Проверяет код по чек-листу и предлагает правки',
+      enabled: true,
+      steps: [
+        'Проанализируй код ниже: найди ошибки, уязвимости и места для упрощения.',
+        'Сгруппируй замечания по критичности (критично / желательно / косметика) с указанием строк.',
+        'Предложи исправленную версию целиком.',
+      ],
+    },
+    {
+      id: 'ship-check',
+      name: 'Проверка перед релизом',
+      description: 'Готовит чек-лист релиза и план проверки',
+      enabled: true,
+      steps: [
+        'Составь чек-лист проверки перед релизом по задаче.',
+        'Укажи риски и план отката, если что-то пойдёт не так.',
+        'Сформулируй критерии готовности к публикации.',
+      ],
+    },
+  ],
   activeChatModel: { provider: 'gemini', model: 'gemini-2.5-flash' },
   reasoningEffort: 'default',
   theme: 'dark',

@@ -347,6 +347,12 @@ export default function AgentView(props: {
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    // Shift+Tab — переключатель Build/Plan как в OpenCode (не во время работы конвейера)
+    if (e.key === 'Tab' && e.shiftKey) {
+      e.preventDefault();
+      if (!busy) onPipelineModeChange(isPlan ? 'build' : 'plan');
+      return;
+    }
     // Ctrl+A выделяет только текст этого поля, а не весь текст программы
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
       e.preventDefault();
@@ -594,13 +600,14 @@ export default function AgentView(props: {
             <span>ЧАТ АГЕНТА</span>
             <span className="pane-sub">{isPlan ? 'план справа, код не меняется' : 'конвейер — справа →'}</span>
           </div>
-          <div className="pipeline-mode-switch" role="tablist" aria-label="Режим агента">
+          <div className="pipeline-mode-switch pipeline-mode-switch--pill" role="tablist" aria-label="Режим агента">
+            <span className="pipeline-mode-pill" data-side={isPlan ? 'plan' : 'build'} aria-hidden="true" />
             <button
               role="tab"
               aria-selected={!isPlan}
               className={`pipeline-mode-btn ${!isPlan ? 'active' : ''}`}
               disabled={busy}
-              title="Build: агент пишет и исправляет код, финальный код попадает в файл"
+              title="Build: агент пишет и исправляет код, финальный код попадает в файл (Shift+Tab)"
               onClick={() => onPipelineModeChange('build')}
             >
               🔨 Build
@@ -610,7 +617,7 @@ export default function AgentView(props: {
               aria-selected={isPlan}
               className={`pipeline-mode-btn ${isPlan ? 'active plan' : ''}`}
               disabled={busy}
-              title="Plan: агент только анализирует задачу и составляет план, код не меняет"
+              title="Plan: только анализ и план, код не меняется (Shift+Tab)"
               onClick={() => onPipelineModeChange('plan')}
             >
               📐 Plan

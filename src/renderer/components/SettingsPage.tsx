@@ -196,6 +196,114 @@ export default function SettingsPage(props: {
       </div>
 
       <div className="settings-section">
+        <h3>Коннекторы (MCP)</h3>
+        <div className="small-muted" style={{ marginBottom: 10 }}>Внешние серверы инструментов, как у Claude/OpenCode. По умолчанию выключены. Команда <code>/mcps</code> в чате показывает включённые.</div>
+        {(settings.mcpServers || []).map((s) => (
+          <div className="provider-card" key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <label className="toggle" title="Включить коннектор">
+              <input
+                type="checkbox"
+                checked={s.enabled}
+                onChange={(e) => onAppearanceChange?.({ mcpServers: (settings.mcpServers || []).map((x) => (x.id === s.id ? { ...x, enabled: e.target.checked } : x)) })}
+              />
+              <span className="toggle-slider" />
+            </label>
+            <div style={{ flex: 1, minWidth: 220 }}>
+              <div style={{ fontWeight: 650 }}>{s.transport === 'http' ? '🌐' : '🔌'} {s.name}</div>
+              <div className="small-muted" style={{ marginTop: 2 }}>
+                {s.transport === 'http' ? `HTTP · ${s.url || ''}` : `stdio · ${s.command || ''} ${(s.args || []).join(' ')}`.trim()}
+              </div>
+            </div>
+            <span className={`status-pill ${s.enabled ? 'ok' : ''}`}>{s.enabled ? 'Включён' : 'Выключен'}</span>
+          </div>
+        ))}
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+          <button
+            className="btn"
+            onClick={() => {
+              const id = `mcp-${Date.now()}`;
+              onAppearanceChange?.({ mcpServers: [...(settings.mcpServers || []), { id, name: 'Новый коннектор', enabled: false, transport: 'stdio', command: 'npx', args: ['-y', '@modelcontextprotocol/server-filesystem', '.'] }] });
+            }}
+          >
+            ➕ Добавить stdio-коннектор
+          </button>
+          <button
+            className="btn"
+            onClick={() => {
+              const id = `mcp-http-${Date.now()}`;
+              onAppearanceChange?.({ mcpServers: [...(settings.mcpServers || []), { id, name: 'Новый HTTP-коннектор', enabled: false, transport: 'http', url: 'http://localhost:8000/mcp' }] });
+            }}
+          >
+            ➕ Добавить HTTP-коннектор
+          </button>
+        </div>
+      </div>
+
+      <div className="settings-section">
+        <h3>Скиллы / навыки</h3>
+        <div className="small-muted" style={{ marginBottom: 10 }}>Многошаговые инструкции: каждый включённый скилл доступен командой <code>/скилл</code> в чате и агенте (как в OpenCode/Claude). Шаги выполняются по порядку.</div>
+        {(settings.skills || []).map((sk) => (
+          <div className="provider-card" key={sk.id}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+              <label className="toggle" title="Включить скилл">
+                <input type="checkbox" checked={sk.enabled} onChange={(e) => onAppearanceChange?.({ skills: (settings.skills || []).map((x) => (x.id === sk.id ? { ...x, enabled: e.target.checked } : x)) })} />
+                <span className="toggle-slider" />
+              </label>
+              <div style={{ flex: 1, minWidth: 200 }}>
+                <div style={{ fontWeight: 650 }}>🧩 {sk.name} <span className="small-muted" style={{ fontWeight: 400 }}>/скилл</span></div>
+                <div className="small-muted" style={{ marginTop: 2 }}>{sk.description}</div>
+              </div>
+              <span className="status-pill">{sk.steps.length} шаг.</span>
+              <button
+                className="btn ghost"
+                title="Удалить скилл"
+                onClick={() => onAppearanceChange?.({ skills: (settings.skills || []).filter((x) => x.id !== sk.id) })}
+              >
+                🗑
+              </button>
+            </div>
+            <ol style={{ margin: '10px 0 0 18px', paddingLeft: 6, lineHeight: 1.7, color: '#cfd6e5' }}>
+              {sk.steps.map((step, i) => (
+                <li key={`${sk.id}-${i}`}>
+                  <textarea
+                    className="input"
+                    style={{ width: '100%', minHeight: 30, marginBottom: 4 }}
+                    value={step}
+                    onChange={(e) => onAppearanceChange?.({ skills: (settings.skills || []).map((x) => (x.id === sk.id ? { ...x, steps: x.steps.map((s2, j) => (j === i ? e.target.value : s2)) } : x)) })}
+                  />
+                </li>
+              ))}
+            </ol>
+            <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+              <button
+                className="btn ghost"
+                onClick={() => onAppearanceChange?.({ skills: (settings.skills || []).map((x) => (x.id === sk.id ? { ...x, steps: [...x.steps, 'Новый шаг'] } : x)) })}
+              >
+                ➕ Шаг
+              </button>
+              <button
+                className="btn ghost"
+                onClick={() => onAppearanceChange?.({ skills: (settings.skills || []).map((x) => (x.id === sk.id ? { ...x, steps: x.steps.slice(0, -1) } : x)) })}
+                disabled={sk.steps.length <= 1}
+              >
+                ✕ Шаг
+              </button>
+            </div>
+          </div>
+        ))}
+        <button
+          className="btn"
+          onClick={() => {
+            const id = `skill-${Date.now()}`;
+            onAppearanceChange?.({ skills: [...(settings.skills || []), { id, name: 'Новый скилл', description: 'Описание скилла', enabled: true, steps: ['Первый шаг скилла'] }] });
+          }}
+          style={{ marginTop: 10 }}
+        >
+          ➕ Добавить скилл
+        </button>
+      </div>
+
+      <div className="settings-section">
         <h3>Тема оформления</h3>
         <div className="provider-card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, flexWrap: 'wrap' }}>
           <div>

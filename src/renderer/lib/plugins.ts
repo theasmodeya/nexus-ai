@@ -60,6 +60,57 @@ export function getEnabledPlugins(plugins: PluginDef[]): PluginDef[] {
   return plugins.filter((p) => p.enabled && !p.error);
 }
 
+export interface McpServerLike {
+  id: string;
+  name: string;
+  enabled: boolean;
+  transport: 'stdio' | 'http';
+  command?: string;
+  args?: string[];
+  url?: string;
+  env?: Record<string, string>;
+}
+
+export interface SkillLike {
+  id: string;
+  name: string;
+  description: string;
+  steps: string[];
+  enabled: boolean;
+}
+
+/** Коннекторы (MCP) как команды: /mcps показывает список, включённые — доступны как инструменты. */
+export function collectMcpCommands(servers: McpServerLike[] | undefined): { id: string; title: string; prompt: string; slash: string; description: string }[] {
+  const list = servers || [];
+  const enabled = list.filter((s) => s.enabled);
+  const items = enabled.length
+    ? enabled.map((s) => `${s.transport === 'http' ? '🌐' : '🔌'} ${s.name} (${s.transport}${s.transport === 'http' && s.url ? ` · ${s.url}` : s.transport === 'stdio' && s.command ? ` · ${s.command} ${(s.args || []).join(' ')}` : ''})`).join('\n')
+    : 'нет включённых коннекторов — включи нужный в Настройках → Коннекторы (MCP)';
+  return [{
+    id: 'mcp-list',
+    title: '🔌 Коннекторы (MCP)',
+    prompt: `Покажи включённые MCP-коннекторы Onix:\n${items}\n\nОбъясни, какие инструменты даёт каждый коннектор и как их применить к моей задаче.`,
+    slash: 'mcps',
+    description: 'Список включённых MCP-коннекторов',
+  }];
+}
+
+/** Скиллы как команды: каждый включённый скилл — /скилл со своими шагами. */
+export function collectSkillCommands(skills: SkillLike[] | undefined): { id: string; title: string; prompt: string; slash: string; description: string }[] {
+  return (skills || [])
+    .filter((s) => s.enabled && Array.isArray(s.steps) && s.steps.length)
+    .map((s) => {
+      const numSteps = s.steps.map((step, i) => `${i + 1}. ${step}`).join('\n');
+      return {
+        id: `skill-${s.id}`,
+        title: `🧩 ${s.name}`,
+        prompt: `Выполни скилл «${s.name}» по шагам:\n${numSteps}\n\nРезультат оформи по шагам и в конце дай финальный итог.`,
+        slash: s.id,
+        description: s.description || s.name,
+      };
+    });
+}
+
 export function collectPluginCommands(plugins: PluginDef[], target: 'agent' | 'chat'): PluginCommand[] {
   const out: PluginCommand[] = [];
   for (const p of getEnabledPlugins(plugins)) {

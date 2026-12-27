@@ -24,7 +24,7 @@ import { getChangelog } from './lib/changelog';
 import { DEFAULT_PLUGINS, DEFAULT_SETTINGS, LEGACY_AGENT_PROMPTS, createSession, uid } from './lib/defaults';
 import { getDemoResponse, runPipeline, detectLanguageAndFile, extractCode, parseMultiFileOutput, stageLabelFor } from './lib/pipeline';
 import { AGENT_PRESETS, pickAgentsFromModelReply, presetToAgent } from './lib/agentPresets';
-import { collectPluginCommands, manifestToPluginDef, pluginHookEnabled } from './lib/plugins';
+import { collectMcpCommands, collectPluginCommands, collectSkillCommands, manifestToPluginDef, pluginHookEnabled } from './lib/plugins';
 import { computeLineDiff } from './lib/diff';
 import { MAX_ATTACHMENTS_PER_MESSAGE, filesToAttachments } from './lib/attachments';
 import { buildModelCandidates, classifyProbeError, findAvailableModel, providerHasKey, sendChat, summarizeProbeAttempts, testProvider, listModels, withUsageCost } from './lib/providers';
@@ -133,12 +133,27 @@ function mergeSettings(saved: AppSettings | null | undefined): AppSettings {
   const builtinIds = new Set(DEFAULT_PLUGINS.map((p) => p.id));
   const savedUserPlugins = (saved.plugins || []).filter((p) => !builtinIds.has(p.id));
   const plugins = [...builtinPlugins, ...savedUserPlugins];
+  // MCP-коннекторы и скиллы: дефолты + пользовательские (по id, пользовательский enabled сохраняется)
+  const mergeById = <T extends { id: string }>(defs: T[] | undefined, savedList: T[] | undefined): T[] => {
+    const defsList = defs || [];
+    const savedListSafe = savedList || [];
+    const merged = defsList.map((def) => {
+      const s = savedListSafe.find((x) => x.id === def.id);
+      return s ? { ...def, ...s } : def;
+    });
+    const extraItems = savedListSafe.filter((x) => !defsList.some((d) => d.id === x.id));
+    return [...merged, ...extraItems];
+  };
+  const mcpServers = mergeById(DEFAULT_SETTINGS.mcpServers, saved.mcpServers);
+  const skills = mergeById(DEFAULT_SETTINGS.skills, saved.skills);
   return {
     ...DEFAULT_SETTINGS,
     ...saved,
     providers: [...providers, ...extra],
     agents: allAgents,
     plugins,
+    mcpServers,
+    skills,
     activeChatModel: saved.activeChatModel || DEFAULT_SETTINGS.activeChatModel,
   };
 }
@@ -2396,7 +2411,7 @@ export default function App() {
               onStop={stopGenerating}
               noKey={noKey}
               providerName={activeProvider.name}
-              pluginCommands={collectPluginCommands(settings.plugins, 'chat')}
+              pluginCommands={[...collectPluginCommands(settings.plugins, 'chat'), ...collectMcpCommands(settings.mcpServers), ...collectSkillCommands(settings.skills)]}
               attachments={chatAttachments}
               onAttachmentsChange={setChatAttachments}
               compareOn={compareOn}
@@ -2452,7 +2467,7 @@ export default function App() {
               terminalLines={terminalLines}
               onExport={exportActiveFile}
               exportEnabled={pluginHookEnabled(settings.plugins, 'onExport', 'export')}
-              pluginCommands={collectPluginCommands(settings.plugins, 'agent')}
+              pluginCommands={[...collectPluginCommands(settings.plugins, 'agent'), ...collectMcpCommands(settings.mcpServers), ...collectSkillCommands(settings.skills)]}
               onOpenAgents={() => setPage('agents')}
               projectRoot={projectRoot}
               projectFiles={projectFiles}
@@ -2566,6 +2581,7 @@ export default function App() {
             <div className="modal-title">⌨️ Горячие клавиши</div>
             <div className="shortcuts-list">
               <div><kbd>Ctrl+K</kbd> — командная палитра (сессии, модели, действия)</div>
+              <div><kbd>Shift+Tab</kbd> — переключить Build / Plan (в агенте)</div>
               <div><kbd>Enter</kbd> — отправить сообщение · <kbd>Shift+Enter</kbd> — новая строка</div>
               <div><kbd>Ctrl+V</kbd> — вставить картинку в чат/агента</div>
               <div><kbd>@файл</kbd> — подставить файл проекта в задачу агента</div>
