@@ -14,8 +14,26 @@ import {
   stopPhoneServer,
 } from './phoneServer';
 import { findCodeEntry, loadCodePlugin, runChatMessageHooks, unloadCodePlugin } from './opencodePlugins';
+import { isSafeExternalUrl, isTrustedAppUrl } from './hardening';
 
 const isDev = !app.isPackaged;
+
+function openExternalSafe(url: string): boolean {
+  if (!isSafeExternalUrl(url)) return false;
+  void shell.openExternal(url);
+  return true;
+}
+
+function killProcessTree(child: ReturnType<typeof spawn>): void {
+  try {
+    const pid = child.pid;
+    if (process.platform === 'win32' && pid) {
+      spawn('taskkill.exe', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
+      return;
+    }
+  } catch {}
+  try { child.kill('SIGKILL'); } catch {}
+}
 
 function getStorePath() {
   return path.join(app.getPath('userData'), 'nexus-store.json');
@@ -66,9 +84,11 @@ function decryptStateFromDisk(data: Record<string, unknown>): Record<string, unk
 function readStore(): Record<string, unknown> {
   try {
     const p = getStorePath();
-    if (fs.existsSync(p)) return decryptStateFromDisk(JSON.parse(fs.readFileSync(p, 'utf-8')));
-  } catch {}
-  return {};
+    if (!fs.existsSync(p)) return {};
+    return decryptStateFromDisk(JSON.parse(fs.readFileSync(p, 'utf-8')));
+  } catch {
+    return {};
+  }
 }
 
 function writeStore(data: Record<string, unknown>) {
@@ -244,7 +264,7 @@ async function fetchTextCapped(urlStr: string, maxBytes = 512 * 1024): Promise<{
     const res = await fetch(u.toString(), {
       signal: ctrl.signal,
       redirect: 'follow',
-      headers: { 'User-Agent': 'Nexus-AI plugin catalog', Accept: 'application/json, text/plain;q=0.9, */*;q=0.5' },
+      headers: { 'User-Agent': 'Onix plugin catalog', Accept: 'application/json, text/plain;q=0.9, */*;q=0.5' },
     });
     if (!res.ok) return { ok: false, error: `Сервер ответил ${res.status}` };
     if (res.url && !res.url.startsWith('https:')) return { ok: false, error: 'Сервер перенаправил на небезопасный адрес' };
@@ -399,7 +419,7 @@ function runChildProcess(cmd: string, args: string[], opts: { cwd: string; input
       done({ code: -1, stdout, stderr: String(e?.message || e), timedOut: false });
       return;
     }
-    const timer = setTimeout(() => { timedOut = true; try { child.kill(); } catch {} }, opts.timeoutMs);
+    const timer = setTimeout(() => { timedOut = true; killProcessTree(child); }, opts.timeoutMs);
     child.stdout?.on('data', (d) => { if (stdout.length < 200000) stdout += String(d); });
     child.stderr?.on('data', (d) => { if (stderr.length < 200000) stderr += String(d); });
     child.on('error', (e: any) => { clearTimeout(timer); done({ code: -1, stdout, stderr: stderr + String(e?.message || e), timedOut }); });
@@ -836,7 +856,7 @@ async function runDevUpdateScript(): Promise<boolean> {
         windowsHide: true,
         stdio: ['ignore', 'pipe', 'pipe'],
       });
-      const timer = setTimeout(() => { try { child.kill(); } catch {} done(false); }, 20000);
+      const timer = setTimeout(() => { killProcessTree(child); done(false); }, 20000);
       child.on('error', () => { clearTimeout(timer); done(false); });
       child.on('close', (code) => { clearTimeout(timer); done(code === 0); });
     });
@@ -882,25 +902,27 @@ function createWindow() {
   }
 
   win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    openExternalSafe(url);
     return { action: 'deny' };
   });
 
   // Навигация главного окна — только сам интерфейс (file:// в проде, localhost:5173 в dev);
   // всё остальное уходит во внешний браузер, а не заменяет интерфейс внутри окна.
   win.webContents.on('will-navigate', (event, url) => {
-    const ok = url.startsWith('file://') || url.startsWith('http://localhost:5173') || url.startsWith('http://127.0.0.1:5173');
-    if (!ok) {
+    if (!isTrustedAppUrl(url)) {
       event.preventDefault();
-      void shell.openExternal(url);
+      openExternalSafe(url);
     }
   });
 
   // Разрешения сессии не одобряются молча: только голосовой ввод (media) из главного фрейма интерфейса.
   win.webContents.session.setPermissionRequestHandler((_wc, permission, callback, details) => {
-    const url = details.requestingUrl || '';
-    const trusted = url.startsWith('file://') || url.startsWith('http://localhost:5173') || url.startsWith('http://127.0.0.1:5173');
-    callback(trusted && permission === 'media');
+    const trusted = isTrustedAppUrl(details.requestingUrl || '');
+    const isMainFrame = !details.isMainFrame || details.requestingUrl === undefined;
+    callback(trusted && isMainFrame && permission === 'media');
+  });
+  win.webContents.session.setPermissionCheckHandler((_wc, permission, requestingUrl) => {
+    return isTrustedAppUrl(requestingUrl || '') && permission === 'media';
   });
 }
 
@@ -908,7 +930,7 @@ function createWindow() {
 // дёргать store/fs/update не смогут.
 function isTrustedSender(event: IpcMainInvokeEvent): boolean {
   const url = event.senderFrame?.url || '';
-  return url.startsWith('file://') || url.startsWith('http://localhost:5173') || url.startsWith('http://127.0.0.1:5173');
+  return isTrustedAppUrl(url);
 }
 
 function handleTrusted(channel: string, listener: (event: IpcMainInvokeEvent, ...args: any[]) => any) {
@@ -920,12 +942,19 @@ function handleTrusted(channel: string, listener: (event: IpcMainInvokeEvent, ..
 
 app.whenReady().then(() => {
   handleTrusted('store:get', (_e, key: string) => {
+    const cleanKey = String(key || '').trim();
+    if (!cleanKey || cleanKey.length > 100 || cleanKey === '__proto__' || cleanKey === 'constructor' || cleanKey === 'prototype') return null;
     const store = readStore();
-    return store[key] ?? null;
+    return store[cleanKey] ?? null;
   });
   handleTrusted('store:set', (_e, key: string, value: unknown) => {
+    const cleanKey = String(key || '').trim();
+    if (!cleanKey || cleanKey.length > 100 || cleanKey === '__proto__' || cleanKey === 'constructor' || cleanKey === 'prototype') return false;
+    let serialized = '';
+    try { serialized = JSON.stringify(value ?? null); } catch { return false; }
+    if (serialized.length > 32 * 1024 * 1024) return false;
     const store = readStore();
-    store[key] = value;
+    store[cleanKey] = value;
     writeStore(store);
     return true;
   });

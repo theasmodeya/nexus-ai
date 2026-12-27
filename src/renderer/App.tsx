@@ -246,6 +246,8 @@ export default function App() {
   const [agentInput, setAgentInput] = useState('');
   const [pipelineMode, setPipelineMode] = useState<PipelineKind>('build');
   const [agentBusy, setAgentBusy] = useState(false);
+  const agentBusyRef = useRef(false);
+  const agentChatBusyRef = useRef(false);
   const [pipelineRuns, setPipelineRuns] = useState<PipelineRun[]>([]);
   const [selectedFileName, setSelectedFileName] = useState<string>('main.cpp');
   const [openFiles, setOpenFiles] = useState<{ name: string; content: string; lang: string; diskPath?: string }[]>([
@@ -720,7 +722,12 @@ export default function App() {
     }));
     setInput('');
     setChatAttachments([]);
-    if (isAgentChat) setAgentChatGenerating(true); else setIsGenerating(true);
+    if (isAgentChat) {
+      agentChatBusyRef.current = true;
+      setAgentChatGenerating(true);
+    } else {
+      setIsGenerating(true);
+    }
     const startedAt = Date.now();
     const readDurationMs = readingDurationMs(text, settings.eyeReadingShortSec, settings.eyeReadingLongSec);
     const readUntil = startedAt + readDurationMs;
@@ -913,7 +920,12 @@ export default function App() {
       if (isCurrent()) {
         chatRunRef.current = null;
         setEyeReading(null);
-        if (isAgentChat) setAgentChatGenerating(false); else setIsGenerating(false);
+        if (isAgentChat) {
+          agentChatBusyRef.current = false;
+          setAgentChatGenerating(false);
+        } else {
+          setIsGenerating(false);
+        }
       }
     }
   }
@@ -1005,12 +1017,28 @@ export default function App() {
       updatedAt: Date.now(),
     }));
     setIsGenerating(false);
+    agentChatBusyRef.current = false;
+    setAgentChatGenerating(false);
+  }
+
+  function stopAgentChat() {
+    const cur = chatRunRef.current;
+    if (!cur) return;
+    chatRunRef.current = null;
+    try { cur.controller.abort(); } catch {}
+    updateSession(cur.sessionId, (s) => ({
+      ...s,
+      messages: s.messages.map((m) => (m.id === cur.asstId ? { ...m, content: m.content || 'Запрос остановлен.' } : m)),
+      updatedAt: Date.now(),
+    }));
+    agentChatBusyRef.current = false;
+    setAgentChatGenerating(false);
   }
 
   // Agent pipeline
   async function handleRunPipeline(taskOverride?: string, kindOverride?: PipelineKind) {
     const task = (taskOverride ?? agentInput).trim();
-    if (!task || agentBusy) return;
+    if (!task || agentBusyRef.current || agentChatBusyRef.current) return;
     let session = activeSession;
     if (!session || session.mode !== 'agent') session = ensureSessionForMode('agent');
 
@@ -1041,6 +1069,7 @@ export default function App() {
     setAgentInput('');
     const sentAgentAttachments = agentAttachments;
     setAgentAttachments([]);
+    agentBusyRef.current = true;
     setAgentBusy(true);
     const pipelineController = new AbortController();
     pipelineAbortRef.current = pipelineController;
@@ -1334,6 +1363,7 @@ export default function App() {
       updateSession(session!.id, (s) => ({ ...s, messages: [...s.messages, errMsg], updatedAt: Date.now() }));
     } finally {
       if (pipelineAbortRef.current === pipelineController) pipelineAbortRef.current = null;
+      agentBusyRef.current = false;
       setAgentBusy(false);
     }
   }
@@ -1349,6 +1379,7 @@ export default function App() {
   }
 
   function stopPipeline() {
+    stopAgentChat();
     try { pipelineAbortRef.current?.abort(); } catch {}
     setTerminalLines((prev) => [...prev, '[cancelled] Нажата кнопка «Остановить» — прерываем запросы конвейера...']);
   }
