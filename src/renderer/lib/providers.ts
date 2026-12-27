@@ -493,13 +493,20 @@ async function callOpenAICompatible(req: ChatRequest): Promise<CallResult> {
 }
 
 async function safeText(res: Response) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const text = await Promise.race([
       res.text(),
-      new Promise<string>((resolve) => setTimeout(() => resolve(''), 5000)),
+      new Promise<string>((resolve) => {
+        timer = setTimeout(() => {
+          try { void res.body?.cancel(); } catch {}
+          resolve('');
+        }, 5000);
+      }),
     ]);
     return text.slice(0, 600);
   } catch { return ''; }
+  finally { if (timer) clearTimeout(timer); }
 }
 
 function friendlyProviderError(err: any, providerName: string, model: string): string {

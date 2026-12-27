@@ -1,10 +1,24 @@
 {
     "name": "onix-ai",
-    "version": "0.5.47",
+    "version": "0.5.48",
     "private": true,
     "description": "Onix - multi-agent AI desktop app",
     "main": "dist-electron/main/main.js",
     "author": "Onix",
+    "overrides": {
+        "dompurify": "3.5.2",
+        "prismjs": "1.30.0",
+        "electron-updater": {
+            "semver": "7.8.6"
+  },
+  "electron-builder": {
+    "app-builder-lib": {
+      "minimatch": "11.0.28",
+      "semver": "7.8.6",
+      "tar": "8.2.2"
+    }
+        }
+    },
     "scripts": {
         "dev": "concurrently -k \"vite\" \"wait-on tcp:5173 && tsc -p tsconfig.electron.json && electron .\"",
         "build:renderer": "vite build",
@@ -40,17 +54,17 @@
         "@types/react": "^18.3.5",
         "@types/react-dom": "^18.3.0",
         "@types/react-syntax-highlighter": "^15.5.13",
-        "@vitejs/plugin-react": "^4.3.1",
+        "@vitejs/plugin-react": "^6.4.0",
         "concurrently": "^9.0.1",
-        "electron": "^31.7.7",
-        "electron-builder": "^24.13.3",
+        "electron": "^45.8.2",
+        "electron-builder": "^26.18.0",
         "eslint": "^9.39.5",
         "eslint-plugin-react-hooks": "^5.2.0",
         "globals": "^15.15.0",
         "typescript": "^5.5.4",
         "typescript-eslint": "^8.75.0",
-        "vite": "^5.4.2",
-        "vitest": "^2.1.9",
+        "vite": "^8.4.6",
+        "vitest": "^5.1.2",
         "wait-on": "^7.2.0"
     },
     "build": {

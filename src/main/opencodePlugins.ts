@@ -71,6 +71,26 @@ function slugify(s: string): string {
   return out || 'plugin';
 }
 
+/** Безопасное описание JS-плагина без его исполнения.
+ * Поиск плагинов может проходить по Documents/Desktop/Downloads, поэтому
+ * discovery не должен импортировать найденный код в main-процесс. */
+export function previewCodePlugin(entryOrDir: string): Record<string, unknown> | null {
+  const entry = findCodeEntry(entryOrDir);
+  if (!entry) return null;
+  const isFile = /\.([cm]?js)$/i.test(entry);
+  const baseDir = isFile ? path.dirname(entry) : entry;
+  const entryBase = isFile ? path.basename(entry).replace(/\.[^.]+$/, '') : '';
+  const id = slugify(isFile && entryBase && !['index', 'plugin', 'server', 'main'].includes(entryBase.toLowerCase()) ? entryBase : path.basename(baseDir));
+  return {
+    id,
+    name: id,
+    description: `OpenCode-стиль JS-плагин (${path.basename(entry)}). Будет загружен только после явного включения.`,
+    format: 'opencode-js',
+    permissions: ['code'],
+    contributes: { commands: [], tools: [], hooks: [] },
+  };
+}
+
 const STORAGE_MAX_BYTES = 256 * 1024;
 const STORAGE_MAX_KEY_LEN = 200;
 const STORAGE_MAX_VALUE_SUM_LEN = 20000;

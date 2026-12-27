@@ -29,6 +29,7 @@ import { collectMcpCommands, collectPluginCommands, collectSkillCommands, manife
 import { computeLineDiff } from './lib/diff';
 import { MAX_ATTACHMENTS_PER_MESSAGE, filesToAttachments } from './lib/attachments';
 import { buildModelCandidates, classifyProbeError, findAvailableModel, providerHasKey, sendChat, summarizeProbeAttempts, testProvider, listModels, withUsageCost } from './lib/providers';
+import { normalizePersistedState } from './lib/stateValidation';
 import ChatView from './components/ChatView';
 import AgentView from './components/AgentView';
 // Вспомогательные страницы — ленивые чанки: не грузятся при старте чата.
@@ -62,11 +63,11 @@ interface CompareResult {
 
 const STORE_KEY = 'nexus-state-v1';
 
-function loadLocal(): { settings: AppSettings; sessions: ChatSession[]; activeSessionId: string | null } | null {
+function loadLocal(): { settings: Partial<AppSettings>; sessions: ChatSession[]; activeSessionId: string | null } | null {
   try {
     const raw = localStorage.getItem(STORE_KEY);
     if (!raw) return null;
-    return JSON.parse(raw);
+    return normalizePersistedState(JSON.parse(raw));
   } catch {
     return null;
   }
@@ -96,43 +97,47 @@ async function persistState(state: any) {
   } catch {}
 }
 
-async function hydrateState(): Promise<{ settings: AppSettings; sessions: ChatSession[]; activeSessionId: string | null } | null> {
+async function hydrateState(): Promise<{ settings: Partial<AppSettings>; sessions: ChatSession[]; activeSessionId: string | null } | null> {
   try {
     const fromStore = (await window.nexus?.store.get('state')) as any;
-    if (fromStore && fromStore.settings) return fromStore;
+    const valid = normalizePersistedState(fromStore);
+    if (valid) return valid;
   } catch {}
   return loadLocal();
 }
 
-function mergeSettings(saved: AppSettings | null | undefined): AppSettings {
+function mergeSettings(saved: Partial<AppSettings> | null | undefined): AppSettings {
   if (!saved) return DEFAULT_SETTINGS;
+  const savedProviders = Array.isArray(saved.providers) ? saved.providers : [];
+  const savedAgents = Array.isArray(saved.agents) ? saved.agents : [];
+  const savedPlugins = Array.isArray(saved.plugins) ? saved.plugins : [];
   // merge providers/models so new defaults appear
   const RETIRED_MODELS = new Set(['gemini-3.8-flash']);
   const providers = DEFAULT_SETTINGS.providers.map((def) => {
-    const s = saved.providers?.find((p) => p.id === def.id);
+    const s = savedProviders.find((p) => p && p.id === def.id);
     if (!s) return def;
     const savedModels = (s.models || []).filter((m) => !RETIRED_MODELS.has(m));
     return { ...def, ...s, models: Array.from(new Set([...(def.models || []), ...savedModels])) };
   });
   // keep any custom providers user might have added in future
-  const extra = (saved.providers || []).filter((p) => !providers.find((d) => d.id === p.id));
+  const extra = savedProviders.filter((p) => p && !providers.find((d) => d.id === p.id));
   const agents = DEFAULT_SETTINGS.agents.map((def) => {
-    const s = saved.agents?.find((a) => a.role === def.role && !a.id);
+    const s = savedAgents.find((a) => a && a.role === def.role && !a.id);
     if (!s) return def;
     const legacy = LEGACY_AGENT_PROMPTS[def.role as 'coder' | 'reviewer' | 'fixer'] || [];
     const systemPrompt = legacy.includes(s.systemPrompt) ? def.systemPrompt : (s.systemPrompt || def.systemPrompt);
     return { ...def, ...s, systemPrompt, modelStatus: s.modelStatus || 'unknown' };
   });
   // Пользовательские агенты (с id) сохраняются как есть, в исходном порядке после встроенных
-  const customAgents = (saved.agents || []).filter((a) => !!a.id);
+  const customAgents = savedAgents.filter((a) => !!a?.id);
   const allAgents = [...agents, ...customAgents];
   const builtinPlugins = DEFAULT_SETTINGS.plugins.map((def) => {
-    const s = saved.plugins?.find((p) => p.id === def.id);
+    const s = savedPlugins.find((p) => p && p.id === def.id);
     // сохраняем только enabled/disabled пользователя, метаданные берём из актуальных встроенных
     return s ? { ...def, enabled: s.enabled } : def;
   });
   const builtinIds = new Set(DEFAULT_PLUGINS.map((p) => p.id));
-  const savedUserPlugins = (saved.plugins || []).filter((p) => !builtinIds.has(p.id));
+  const savedUserPlugins = savedPlugins.filter((p) => p && !builtinIds.has(p.id));
   const plugins = [...builtinPlugins, ...savedUserPlugins];
   // MCP-коннекторы и скиллы: дефолты + пользовательские (по id, пользовательский enabled сохраняется)
   const mergeById = <T extends { id: string }>(defs: T[] | undefined, savedList: T[] | undefined): T[] => {
@@ -145,8 +150,8 @@ function mergeSettings(saved: AppSettings | null | undefined): AppSettings {
     const extraItems = savedListSafe.filter((x) => !defsList.some((d) => d.id === x.id));
     return [...merged, ...extraItems];
   };
-  const mcpServers = mergeById(DEFAULT_SETTINGS.mcpServers, saved.mcpServers);
-  const skills = mergeById(DEFAULT_SETTINGS.skills, saved.skills);
+  const mcpServers = mergeById(DEFAULT_SETTINGS.mcpServers, Array.isArray(saved.mcpServers) ? saved.mcpServers : []);
+  const skills = mergeById(DEFAULT_SETTINGS.skills, Array.isArray(saved.skills) ? saved.skills : []);
   return {
     ...DEFAULT_SETTINGS,
     ...saved,
@@ -428,11 +433,43 @@ export default function App() {
         setSessions([s]);
         setActiveSessionId(s.id);
       }
-      // подтянуть установленные пользовательские плагины с диска (desktop)
-      void refreshInstalledPluginsFromDisk();
       setHydrated(true);
     })();
   }, []);
+
+  // Сначала восстанавливаем сохранённые настройки, затем перечитываем плагины с диска.
+  // Это важно: discovery JS-плагинов теперь только preview и не исполняет найденный код.
+  useEffect(() => {
+    if (hydrated) void refreshInstalledPluginsFromDisk();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated]);
+
+  const loadedCodePluginPathsRef = useRef(new Set<string>());
+  useEffect(() => {
+    if (!hydrated || !window.nexus?.plugins?.load) return;
+    const candidates = settings.plugins.filter((p) =>
+      p.enabled && p.format === 'opencode-js' && !!p.path && !loadedCodePluginPathsRef.current.has(p.path),
+    );
+    for (const plugin of candidates) {
+      const pluginPath = plugin.path!;
+      loadedCodePluginPathsRef.current.add(pluginPath);
+      void window.nexus.plugins.load(pluginPath).then((loaded) => {
+        if (!loaded.ok || !loaded.manifest) {
+          loadedCodePluginPathsRef.current.delete(pluginPath);
+          pushToast(`Не удалось восстановить JS-плагин: ${loaded.error || 'неизвестная ошибка'}`, 'err');
+          return;
+        }
+        const loadedDef = manifestToPluginDef({ path: pluginPath, manifest: loaded.manifest }, { source: 'user' });
+        setSettings((prev) => ({
+          ...prev,
+          plugins: prev.plugins.map((p) => p.path === pluginPath ? { ...p, ...loadedDef, enabled: true, path: pluginPath } : p),
+        }));
+      }).catch((error) => {
+        loadedCodePluginPathsRef.current.delete(pluginPath);
+        pushToast(`Не удалось восстановить JS-плагин: ${String(error?.message || error)}`, 'err');
+      });
+    }
+  }, [hydrated, settings.plugins]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -1709,7 +1746,27 @@ export default function App() {
     }
   }
 
-  function togglePlugin(id: string) {
+  async function togglePlugin(id: string) {
+    const current = settings.plugins.find((p) => p.id === id);
+    if (!current) return;
+    if (!current.enabled && current.format === 'opencode-js' && current.path && window.nexus?.plugins?.load) {
+      try {
+        const loaded = await window.nexus.plugins.load(current.path);
+        if (!loaded.ok || !loaded.manifest) {
+          pushToast(`Не удалось загрузить JS-плагин: ${loaded.error || 'неизвестная ошибка'}`, 'err');
+          return;
+        }
+        const loadedDef = manifestToPluginDef({ path: current.path, manifest: loaded.manifest }, { source: 'user' });
+        setSettings((prev) => ({
+          ...prev,
+          plugins: prev.plugins.map((p) => p.id === id ? { ...p, ...loadedDef, enabled: true, path: current.path } : p),
+        }));
+        return;
+      } catch (e: any) {
+        pushToast(`Не удалось загрузить JS-плагин: ${String(e?.message || e)}`, 'err');
+        return;
+      }
+    }
     setSettings((prev) => ({
       ...prev,
       plugins: prev.plugins.map((p) => (p.id === id ? { ...p, enabled: !p.enabled } : p)),
@@ -1726,7 +1783,13 @@ export default function App() {
         const builtin = prev.plugins.filter((p) => p.builtin || builtinIds.has(p.id));
         const userDefs = defs
           .filter((d) => !builtinIds.has(d.id))
-          .map((d) => ({ ...d, enabled: prev.plugins.find((x) => x.id === d.id)?.enabled ?? true }));
+        .map((d) => {
+          const previous = prev.plugins.find((x) => x.id === d.id);
+          // Код из файловой системы всегда требует явного включения. Для уже
+          // подтверждённых плагинов сохраняем прежний выбор пользователя.
+          const defaultEnabled = d.format === 'opencode-js' ? false : true;
+          return { ...d, enabled: previous?.enabled ?? defaultEnabled };
+        });
         return { ...prev, plugins: [...builtin, ...userDefs] };
       });
     } catch {}

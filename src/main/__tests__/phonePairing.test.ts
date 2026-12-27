@@ -10,8 +10,16 @@ import {
   normalizeIntervalHours,
   normalizePairCode,
 } from '../phonePairing';
+import { isSameOrigin } from '../phoneServer';
 
 describe('phone pairing code', () => {
+  it('accepts only the request host origin, including LAN addresses', () => {
+    const req = { headers: { host: '192.168.1.20:47831' } } as any;
+    expect(isSameOrigin(req, 'http://192.168.1.20:47831')).toBe(true);
+    expect(isSameOrigin(req, 'http://192.168.1.21:47831')).toBe(false);
+    expect(isSameOrigin(req, 'https://192.168.1.20:47831')).toBe(false);
+    expect(isSameOrigin(req, 'http://evil.example')).toBe(false);
+  });
   it('generates 5 chars from the unambiguous alphabet', () => {
     for (let i = 0; i < 50; i++) {
       const code = generatePairCode();

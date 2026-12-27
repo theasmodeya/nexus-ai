@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('nexus', {
   plugins: {
     discover: (roots?: string[]) => ipcRenderer.invoke('plugins:discover', roots),
     listInstalled: () => ipcRenderer.invoke('plugins:listInstalled'),
+    load: (srcPath: string) => ipcRenderer.invoke('plugins:load', srcPath),
     install: (srcPath: string) => ipcRenderer.invoke('plugins:install', srcPath),
     remove: (id: string) => ipcRenderer.invoke('plugins:remove', id),
     updateFrom: (srcPath: string) => ipcRenderer.invoke('plugins:updateFrom', srcPath),
@@ -81,6 +82,7 @@ export type OnixAPI = {
   plugins: {
     discover: (roots?: string[]) => Promise<any[]>;
     listInstalled: () => Promise<any[]>;
+    load: (srcPath: string) => Promise<{ ok: boolean; path?: string; manifest?: any; error?: string }>;
     install: (srcPath: string) => Promise<{ ok: boolean; path?: string; manifest?: any; error?: string }>;
     remove: (id: string) => Promise<{ ok: boolean; error?: string }>;
     updateFrom: (srcPath: string) => Promise<{ ok: boolean; path?: string; manifest?: any; error?: string }>;

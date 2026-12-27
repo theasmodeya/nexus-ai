@@ -13,7 +13,7 @@ import {
   setPhoneInterval,
   stopPhoneServer,
 } from './phoneServer';
-import { findCodeEntry, loadCodePlugin, runChatMessageHooks, unloadCodePlugin } from './opencodePlugins';
+import { findCodeEntry, loadCodePlugin, previewCodePlugin, runChatMessageHooks, unloadCodePlugin } from './opencodePlugins';
 import { isSafeExternalUrl, isTrustedAppUrl } from './hardening';
 
 const isDev = !app.isPackaged;
@@ -124,11 +124,15 @@ function readPluginFolder(dir: string): FoundPlugin {
 }
 
 /** Папка/файл плагина: сначала plugin.json, иначе OpenCode-стиль кодовый плагин (.js/.cjs/.mjs). */
-async function resolveFolderPlugin(target: string): Promise<FoundPlugin | null> {
+async function resolveFolderPlugin(target: string, executeCode = false): Promise<FoundPlugin | null> {
   const dirIsFile = (() => { try { return fs.statSync(target).isFile(); } catch { return false; } })();
   if (!dirIsFile && fs.existsSync(path.join(target, 'plugin.json'))) return readPluginFolder(target);
   const entry = findCodeEntry(target);
   if (entry) {
+    if (!executeCode) {
+      const preview = previewCodePlugin(target);
+      return preview ? { path: target, manifest: preview } : null;
+    }
     const loaded = await loadCodePlugin(target);
     return { path: target, manifest: loaded.manifest, error: loaded.error };
   }
@@ -202,6 +206,7 @@ async function installPluginFromFolder(srcPath: string, allowReplace = false): P
   try {
     const src = path.resolve(srcPath);
     if (!fs.existsSync(src)) return { ok: false, error: 'Путь не существует' };
+    if (fs.lstatSync(src).isSymbolicLink()) return { ok: false, error: 'Символьные ссылки нельзя устанавливать как плагины' };
     const srcIsFile = fs.statSync(src).isFile();
     const found = await resolveFolderPlugin(src);
     if (!found?.manifest && !found) {
@@ -217,6 +222,11 @@ async function installPluginFromFolder(srcPath: string, allowReplace = false): P
     const destResolvedRoot = path.resolve(destRoot);
     if (!path.resolve(dest).startsWith(destResolvedRoot + path.sep)) {
       return { ok: false, error: 'Недопустимый путь установки' };
+    }
+    const resolvedSrc = path.resolve(src);
+    const resolvedDest = path.resolve(dest);
+    if (resolvedSrc === resolvedDest || resolvedSrc.startsWith(resolvedDest + path.sep)) {
+      return { ok: false, error: 'Нельзя обновить плагин из его собственной установленной папки' };
     }
     if (fs.existsSync(dest)) {
       if (!allowReplace) return { ok: false, error: `Плагин "${id}" уже установлен` };
@@ -241,7 +251,8 @@ async function installPluginFromFolder(srcPath: string, allowReplace = false): P
       });
     }
     // перечитываем уже из установленной папки — там storage пишется рядом с плагином
-    const installed = await resolveFolderPlugin(dest);
+    // Исполнение кода происходит только после явного действия «Установить».
+    const installed = await resolveFolderPlugin(dest, true);
     return { ok: true, path: dest, manifest: installed?.manifest ?? found!.manifest, ...(installed?.error ? { error: installed.error } : {}) };
   } catch (e: any) {
     return { ok: false, error: String(e?.message || e) };
@@ -979,6 +990,18 @@ app.whenReady().then(() => {
     });
   });
   handleTrusted('plugins:listInstalled', () => listInstalledPluginsRaw());
+  handleTrusted('plugins:load', async (_e, srcPath: string) => {
+    try {
+      const root = path.resolve(getUserPluginsDir());
+      const target = path.resolve(String(srcPath || ''));
+      if (target !== root && !target.startsWith(root + path.sep)) return { ok: false, error: 'Разрешено загружать только установленные плагины' };
+      const loaded = await resolveFolderPlugin(target, true);
+      if (!loaded) return { ok: false, error: 'Плагин не найден' };
+      return { ok: !loaded.error, path: target, manifest: loaded.manifest, error: loaded.error };
+    } catch (e: any) {
+      return { ok: false, error: String(e?.message || e) };
+    }
+  });
   handleTrusted('plugins:runChatMessageHooks', (_e, ids: string[], text: string) => runChatMessageHooks(Array.isArray(ids) ? ids : [], String(text || '')));
   handleTrusted('plugins:install', (_e, srcPath: string) => installPluginFromFolder(srcPath));
   handleTrusted('plugins:pickFolder', async () => {

@@ -8,6 +8,9 @@ export default defineConfig({
   build: {
     outDir: 'dist/renderer',
     emptyOutDir: true,
+    // Monaco language/worker bundles are intentionally large; keep the build
+    // warning focused on application chunks rather than vendor workers.
+    chunkSizeWarningLimit: 7000,
   },
   server: {
     port: 5173,

@@ -1,9 +1,8 @@
 export function isTrustedAppUrl(raw: string): boolean {
   const value = String(raw || '');
-  if (value.startsWith('http://localhost:5173') || value.startsWith('http://127.0.0.1:5173')) return true;
-  if (!value.startsWith('file://')) return false;
   try {
     const u = new URL(value);
+    if (u.protocol === 'http:' && (u.hostname === 'localhost' || u.hostname === '127.0.0.1') && u.port === '5173') return true;
     return u.protocol === 'file:' && (!u.hostname || /^localhost$/i.test(u.hostname));
   } catch {
     return false;

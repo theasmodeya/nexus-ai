@@ -16,6 +16,8 @@ describe('main process hardening helpers', () => {
     expect(isTrustedAppUrl('file://localhost/C:/app/index.html')).toBe(true);
     expect(isTrustedAppUrl('http://localhost:5173/')).toBe(true);
     expect(isTrustedAppUrl('http://127.0.0.1:5173/')).toBe(true);
+    expect(isTrustedAppUrl('http://localhost:5173.evil.example/')).toBe(false);
+    expect(isTrustedAppUrl('http://localhost:51730/')).toBe(false);
     expect(isTrustedAppUrl('https://evil.example')).toBe(false);
     expect(isTrustedAppUrl('file://evil.example/share')).toBe(false);
     expect(isTrustedAppUrl('http://localhost:5174/')).toBe(false);

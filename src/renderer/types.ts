@@ -309,6 +309,7 @@ declare global {
       plugins?: {
         discover: (roots?: string[]) => Promise<DiscoveredPlugin[]>;
         listInstalled: () => Promise<InstalledPluginRaw[]>;
+        load: (srcPath: string) => Promise<{ ok: boolean; path?: string; manifest?: PluginManifestRaw | null; error?: string }>;
         install: (srcPath: string) => Promise<{ ok: boolean; path?: string; manifest?: PluginManifestRaw | null; error?: string }>;
         remove: (id: string) => Promise<{ ok: boolean; error?: string }>;
         updateFrom: (srcPath: string) => Promise<{ ok: boolean; path?: string; manifest?: PluginManifestRaw | null; error?: string }>;

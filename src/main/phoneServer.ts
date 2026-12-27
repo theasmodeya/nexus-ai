@@ -63,6 +63,32 @@ function statePath(): string {
   return path.join(deps!.userDataDir, 'phone-state.json');
 }
 
+function normalizeSavedDevices(value: unknown): PhoneDevice[] {
+  if (!Array.isArray(value)) return [];
+  const now = Date.now();
+  const out: PhoneDevice[] = [];
+  for (const item of value.slice(0, 100)) {
+    if (!item || typeof item !== 'object') continue;
+    const raw = item as Partial<PhoneDevice>;
+    if (typeof raw.tokenHash !== 'string' || !/^[a-f0-9]{64}$/i.test(raw.tokenHash)) continue;
+    const createdAt = Number.isFinite(raw.createdAt) && raw.createdAt! > 0 ? raw.createdAt! : now;
+    const lastSeenAt = Number.isFinite(raw.lastSeenAt) && raw.lastSeenAt! > 0 ? raw.lastSeenAt! : createdAt;
+    const expiresAt = Number.isFinite(raw.expiresAt) && raw.expiresAt! > 0
+      ? raw.expiresAt!
+      : createdAt + 30 * 24 * 60 * 60 * 1000;
+    out.push({
+      id: typeof raw.id === 'string' && raw.id.length <= 120 ? raw.id : newId('dev'),
+      name: typeof raw.name === 'string' ? raw.name.slice(0, 60) : 'Телефон',
+      platform: typeof raw.platform === 'string' ? raw.platform.slice(0, 60) : '',
+      tokenHash: raw.tokenHash.toLowerCase(),
+      createdAt,
+      lastSeenAt,
+      expiresAt,
+    });
+  }
+  return out;
+}
+
 function loadFileState() {
   if (stateLoaded || !deps) return;
   stateLoaded = true;
@@ -75,7 +101,7 @@ function loadFileState() {
         intervalHours: normalizeIntervalHours(raw.intervalHours),
         code: typeof raw.code === 'string' ? raw.code : '',
         codeExpiresAt: typeof raw.codeExpiresAt === 'number' ? raw.codeExpiresAt : null,
-        devices: Array.isArray(raw.devices) ? raw.devices : [],
+        devices: normalizeSavedDevices(raw.devices),
       };
     }
   } catch {}
@@ -190,10 +216,13 @@ function readBody(req: http.IncomingMessage): Promise<any> {
   });
 }
 
-function isSameOrigin(req: http.IncomingMessage, origin: string): boolean {
-  // Сервер слушает только localhost — разрешаем только запросы с localhost:PORT.
+export function isSameOrigin(req: Pick<http.IncomingMessage, 'headers'>, origin: string): boolean {
+  // Телефон открывает страницу с LAN-адреса компьютера. Разрешаем только тот
+  // же host:port, к которому пришёл запрос; произвольные Origin не принимаем.
   try {
-    return new URL(origin).hostname === 'localhost';
+    const u = new URL(origin);
+    const requestHost = String(req.headers.host || '').toLowerCase();
+    return u.protocol === 'http:' && !!requestHost && u.host.toLowerCase() === requestHost;
   } catch {}
   return false;
 }
@@ -231,10 +260,18 @@ function pairRateLocked(ip: string): boolean {
 }
 
 function pairFailed(ip: string) {
+  const now = Date.now();
+  for (const [key, value] of pairAttempts) {
+    if (value.lockedUntil < now - 5 * 60_000) pairAttempts.delete(key);
+  }
+  if (pairAttempts.size >= 2048) {
+    const first = pairAttempts.keys().next().value;
+    if (typeof first === 'string') pairAttempts.delete(first);
+  }
   const rec = pairAttempts.get(ip) || { fails: 0, lockedUntil: 0 };
   rec.fails += 1;
   if (rec.fails >= 5) {
-    rec.lockedUntil = Date.now() + 60_000;
+    rec.lockedUntil = now + 60_000;
     rec.fails = 0;
   }
   pairAttempts.set(ip, rec);
@@ -376,12 +413,16 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
   try { url = new URL(req.url || '/', 'http://localhost'); } catch { sendJson(res, 400, { error: 'bad_url' }); return; }
   const pathname = url.pathname;
 
-  // CORS только для запросов со своего origin (телефон-страница обслуживается
-  // с тем же host:port). Любой чужой Origin больше не разрешён (аудит).
+  // CORS только для запросов со своего host:port. Это позволяет телефону
+  // работать по LAN, но не открывает API для произвольных сайтов.
   const origin = req.headers.origin;
   if (origin && !isSameOrigin(req, origin)) {
     sendJson(res, 403, { error: 'forbidden_origin', errorText: 'Доступ запрещён: чужой origin.' });
     return;
+  }
+  if (origin) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
   }
   if (method !== 'GET' || (pathname !== '/' && pathname !== '/index.html')) {
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -519,9 +560,9 @@ function startServerLocked() {
     });
   });
   server.on('error', () => { server = null; });
-  // HTTP-сервер слушает только localhost: телефон подключается по локальному адресу
-  // компьютера, доступ снаружи сети запрещён.
-  try { server.listen(PHONE_PORT, '127.0.0.1'); } catch { server = null; }
+  // Слушаем LAN для телефона. Все API кроме pairing/health защищены bearer-токеном;
+  // внешний доступ должен дополнительно ограничиваться firewall/Tailscale.
+  try { server.listen(PHONE_PORT, '0.0.0.0'); } catch { server = null; }
   startDiscoveryLocked();
 }
 
