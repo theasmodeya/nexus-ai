@@ -2334,6 +2334,7 @@ export default function App() {
         <main className="content">
           <React.Suspense fallback={<div style={{ padding: 24 }}><div className="skeleton-card" /><div className="skeleton-line" style={{ width: '70%' }} /><div className="skeleton-line" style={{ width: '85%' }} /></div>}>
           {page === 'settings' && (
+            <div className="page-enter" key="settings">
             <SettingsPage
               settings={settings}
               currentVersion={appVersion}
@@ -2349,11 +2350,15 @@ export default function App() {
               testStatus={testStatus}
               modelsStatus={modelsStatus}
             />
+            </div>
           )}
           {page === 'phone' && phonePluginEnabled && (
+            <div className="page-enter" key="phone">
             <PhonePage />
+            </div>
           )}
           {page === 'agents' && (
+            <div className="page-enter" key="agents">
             <AgentsPage
               settings={settings}
               onApplyPreset={handleAgentPreset}
@@ -2367,8 +2372,10 @@ export default function App() {
               picking={autoPicking}
               onToggleAutoCheck={(value) => updateSettings({ autoCheckAgentsBeforeRun: value })}
             />
+            </div>
           )}
           {page === 'plugins' && (
+            <div className="page-enter" key="plugins">
             <PluginsPage
               plugins={settings.plugins}
               onToggle={togglePlugin}
@@ -2377,6 +2384,7 @@ export default function App() {
               onRemovePlugin={handleRemovePlugin}
               onUpdatePlugin={handleUpdatePlugin}
             />
+            </div>
           )}
           {page === 'main' && mode === 'chat' && (
             <ChatView

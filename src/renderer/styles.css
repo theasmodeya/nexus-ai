@@ -2011,6 +2011,58 @@ body, .app-shell, .content, .sidebar, .statusbar, .chat-messages, .composer, .ag
   scroll-behavior: smooth;
   overscroll-behavior: contain;
 }
+
+/* ================= v0.5.39: анимации в стиле OpenCode =================
+   Стиль OpenCode: короткие soft-анимации 150–200мс с ease-out cubic-bezier,
+   только transform + opacity (GPU-friendly, без layout thrash), единый токен
+   для всех появлений — страницы, модалки, сообщения, меню. */
+:root {
+  --nx-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --nx-dur-fast: 150ms;
+  --nx-dur-med: 200ms;
+}
+@keyframes nx-page-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes nx-fade-in-soft {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes nx-modal-in {
+  from { opacity: 0; transform: translateY(4px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.page-enter {
+  animation: nx-page-in var(--nx-dur-med) var(--nx-ease-out) both;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.msg { animation: nx-fade-up var(--nx-dur-med) var(--nx-ease-out) both; }
+.modal-card, .palette-card, .mention-dropdown, .model-picker-pop, .chat-find-bar {
+  animation: nx-modal-in var(--nx-dur-fast) var(--nx-ease-out) both;
+}
+.toast { animation: nx-toast-in var(--nx-dur-med) var(--nx-ease-out) both; }
+.provider-card, .agent-card, .plugin-card, .catalog-card {
+  animation: nx-fade-up var(--nx-dur-med) var(--nx-ease-out) both;
+}
+.session-item, .pipeline-mode-btn, .mode-btn { transition: background-color var(--nx-dur-fast) var(--nx-ease-out), color var(--nx-dur-fast) var(--nx-ease-out), border-color var(--nx-dur-fast) var(--nx-ease-out), transform var(--nx-dur-fast) var(--nx-ease-out); }
+.scroll-down-btn, .agent-scroll-down-btn {
+  animation: nx-fade-up var(--nx-dur-med) var(--nx-ease-out) both;
+  transition: opacity var(--nx-dur-fast) var(--nx-ease-out), transform var(--nx-dur-fast) var(--nx-ease-out), border-color var(--nx-dur-fast) var(--nx-ease-out);
+}
+.lightbox-overlay { animation: nx-fade-in-soft var(--nx-dur-fast) var(--nx-ease-out) both; }
+.lightbox-overlay img { animation: nx-modal-in var(--nx-dur-med) var(--nx-ease-out) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter, .msg, .modal-card, .palette-card, .mention-dropdown,
+  .model-picker-pop, .chat-find-bar, .toast, .lightbox-overlay,
+  .lightbox-overlay img, .scroll-down-btn, .agent-scroll-down-btn {
+    animation: none !important;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .chat-messages,
   .agent-chat-messages,
