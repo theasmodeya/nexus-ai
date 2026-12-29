@@ -277,7 +277,7 @@ async function callGemini(req: ChatRequest): Promise<CallResult> {
     });
   const body: any = {
     contents,
-    generationConfig: { temperature },
+    generationConfig: { temperature, maxOutputTokens: 16384 },
   };
   // «Напряжение»: thinkingBudget имеет смысл только у моделей с мышлением (Gemini 2.5+).
   const geminiBudget = thinkingBudgetForEffort(normalizeReasoningEffort(req.reasoningEffort));
@@ -362,7 +362,7 @@ async function callAnthropic(req: ChatRequest): Promise<CallResult> {
   const anthropicBudget = thinkingBudgetForEffort(normalizeReasoningEffort(req.reasoningEffort));
   const body: Record<string, unknown> = {
     model,
-    max_tokens: anthropicBudget !== null ? anthropicBudget + 8192 : 4096,
+    max_tokens: anthropicBudget !== null ? anthropicBudget + 16384 : 16384,
     temperature: anthropicBudget !== null || isReasoningModel(model) ? undefined : temperature,
     messages: anthropicMessages,
     ...(systemPrompt ? { system: systemPrompt } : {}),
@@ -436,6 +436,7 @@ async function callOpenAICompatible(req: ChatRequest): Promise<CallResult> {
     messages: toOpenAIMessages(messages, systemPrompt),
     // reasoning-модели параметр temperature не принимают (иначе 400)
     ...(isReasoningModel(model) ? {} : { temperature }),
+    max_tokens: 16384,
     ...(openAiEffort ? { reasoning_effort: openAiEffort } : {}),
     ...(provider.id === 'openrouter' && effort !== 'default' ? { reasoning: { effort: openAiEffort || 'medium' } } : {}),
     stream: wantStream,
@@ -529,7 +530,7 @@ function friendlyProviderError(err: any, providerName: string, model: string): s
   return `${providerName}: ${msg}`;
 }
 
-const MAX_CONTINUATIONS = 3;
+const MAX_CONTINUATIONS = 6;
 
 function callProviderOnce(req: ChatRequest): Promise<CallResult> {
   if (req.provider.id === 'gemini') return callGemini(req);

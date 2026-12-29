@@ -298,7 +298,17 @@ export default function AgentView(props: {
   }
   const agentFileRef = useRef<HTMLInputElement | null>(null);
   const [htmlPreview, setHtmlPreview] = useState(false);
+  const [modeMenuOpen, setModeMenuOpen] = useState(false);
+  const modeMenuRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => { setHtmlPreview(false); }, [selectedFileName]);
+  useEffect(() => {
+    if (!modeMenuOpen) return;
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (!modeMenuRef.current?.contains(event.target as Node)) setModeMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOnOutsideClick);
+    return () => document.removeEventListener('pointerdown', closeOnOutsideClick);
+  }, [modeMenuOpen]);
   const [runInput, setRunInput] = useState('');
   const monacoLanguage = (activeFile?.lang || 'cpp') === 'bash' ? 'shell' : activeFile?.lang || 'cpp';
   const isPlan = pipelineMode === 'plan';
@@ -323,6 +333,7 @@ export default function AgentView(props: {
   }
 
   const [showFeedDown, setShowFeedDown] = useState(false);
+  const lastFeedScrollTopRef = useRef(0);
   // Плавное следование за низом (как в OpenCode): пока пользователь у низа,
   // лента мягко подплывает к новому выводу; прокрутил вверх — вид не дёргаем.
   useEffect(() => {
@@ -337,7 +348,12 @@ export default function AgentView(props: {
   function handleFeedScroll() {
     const el = feedRef.current;
     if (!el) return;
-    stickFeedRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 90;
+    const currentTop = el.scrollTop;
+    const movedUp = currentTop < lastFeedScrollTopRef.current - 0.5;
+    const isAtBottom = el.scrollHeight - currentTop - el.clientHeight < 24;
+    if (movedUp) stickFeedRef.current = false;
+    else if (isAtBottom) stickFeedRef.current = true;
+    lastFeedScrollTopRef.current = currentTop;
     setShowFeedDown(!stickFeedRef.current);
   }
   function scrollFeedBottomNow() {
@@ -352,12 +368,13 @@ export default function AgentView(props: {
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
-    // Shift+Tab — цикл режимов как в OpenCode: Chat → Plan → Build
+    // Shift+Tab — цикл режимов как в OpenCode: Chat → Plan → Build.
     if (e.key === 'Tab' && e.shiftKey) {
       e.preventDefault();
       if (!busy) {
         const next: PipelineKind = pipelineMode === 'chat' ? 'plan' : pipelineMode === 'plan' ? 'build' : 'chat';
         onPipelineModeChange(next);
+        setModeMenuOpen(false);
       }
       return;
     }
@@ -448,39 +465,6 @@ export default function AgentView(props: {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <span>ЧАТ АГЕНТА</span>
             <span className="pane-sub">{isChatMode ? 'обычный чат, без конвейера' : isPlan ? 'план под чатом, код не меняется' : 'этапы под чатом'}</span>
-          </div>
-          <div className="pipeline-mode-switch pipeline-mode-switch--pill" role="tablist" aria-label="Режим агента">
-            <span className="pipeline-mode-pill" data-side={isChatMode ? 'chat' : isPlan ? 'plan' : 'build'} aria-hidden="true" />
-            <button
-              role="tab"
-              aria-selected={isChatMode}
-              className={`pipeline-mode-btn ${isChatMode ? 'active chat' : ''}`}
-              disabled={busy}
-              title="Chat: обычный разговор, нейросеть отвечает текстом без конвейера и кода (Shift+Tab)"
-              onClick={() => onPipelineModeChange('chat')}
-            >
-              💬 Chat
-            </button>
-            <button
-              role="tab"
-              aria-selected={!isPlan && !isChatMode}
-              className={`pipeline-mode-btn ${!isPlan && !isChatMode ? 'active' : ''}`}
-              disabled={busy}
-              title="Build: агент пишет и исправляет код, финальный код попадает в файл (Shift+Tab)"
-              onClick={() => onPipelineModeChange('build')}
-            >
-              🔨 Build
-            </button>
-            <button
-              role="tab"
-              aria-selected={isPlan}
-              className={`pipeline-mode-btn ${isPlan ? 'active plan' : ''}`}
-              disabled={busy}
-              title="Plan: только анализ и план, код не меняется (Shift+Tab)"
-              onClick={() => onPipelineModeChange('plan')}
-            >
-              📐 Plan
-            </button>
           </div>
           <div className="pane-header-actions">
             <button className="pane-btn" title="Проект: файлы, поиск и Git" onClick={() => toggleSection('project')}>Проект {showProject ? '▾' : '▸'}</button>
@@ -621,26 +605,56 @@ export default function AgentView(props: {
             />
           </div>
           <div className="agent-composer-row">
-            <span className="composer-note">{isChatMode ? 'Chat: обычный разговор без конвейера и кода' : isPlan ? 'Plan: только анализ и план в plan.md, код не меняется' : 'Агент сам выберет язык по задаче · @файл подставит его содержимое в промпт'}</span>
+            <span className="composer-note">{isChatMode ? 'Chat: обычный разговор без конвейера и кода · Shift+Tab: Plan' : isPlan ? 'Plan: анализирует задачу, не изменяя код · Shift+Tab: Build' : 'Build: продолжает этот диалог и вносит изменения по задаче · Shift+Tab: Chat'}</span>
             {busy && onStopPipeline ? (
               <button className="btn stop-btn" onClick={onStopPipeline}>
                 ■ Остановить
               </button>
             ) : (
-              <button
-                className="btn primary"
-                onClick={() => {
-                  if (!agentInput.trim()) {
-                    if (isChatMode) return;
-                    setAgentInput(isPlan ? 'Составь план: ' : 'Сделай: ');
-                    return;
-                  }
-                  onRun();
-                }}
-                disabled={busy}
-              >
-                {busy ? (isChatMode ? 'Отвечает...' : isPlan ? 'План строится...' : 'Конвейер работает...') : (isChatMode ? 'Отправить' : isPlan ? 'Составить план' : 'Запустить конвейер')}
-              </button>
+              <div className="agent-composer-actions">
+                <div className="agent-mode-dropdown" ref={modeMenuRef}>
+                  <button
+                    type="button"
+                    className="agent-mode-trigger"
+                    aria-haspopup="menu"
+                    aria-expanded={modeMenuOpen}
+                    disabled={busy}
+                    onClick={() => setModeMenuOpen((open) => !open)}
+                  >
+                    {isChatMode ? 'Chat' : isPlan ? 'Plan' : 'Build'} <span aria-hidden="true">⌄</span>
+                  </button>
+                  {modeMenuOpen && (
+                    <div className="agent-mode-menu" role="menu" aria-label="Режим агента">
+                      {(['chat', 'build', 'plan'] as const).map((mode) => (
+                        <button
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={pipelineMode === mode}
+                          className={pipelineMode === mode ? 'selected' : ''}
+                          key={mode}
+                          onClick={() => { onPipelineModeChange(mode); setModeMenuOpen(false); }}
+                        >
+                          {mode === 'chat' ? '💬 Chat' : mode === 'build' ? 'Build' : 'Plan'}
+                          {pipelineMode === mode && <span aria-hidden="true">✓</span>}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <button
+                  className="btn primary"
+                  onClick={() => {
+                    if (!agentInput.trim() && !attachments?.length) {
+                      setAgentInput(isPlan ? 'Составь план: ' : 'Сделай: ');
+                      return;
+                    }
+                    onRun();
+                  }}
+                  disabled={busy || (!agentInput.trim() && !attachments?.length)}
+                >
+                  {isChatMode ? 'Отправить' : isPlan ? 'Составить план' : 'Запустить'}
+                </button>
+              </div>
             )}
           </div>
         </div>

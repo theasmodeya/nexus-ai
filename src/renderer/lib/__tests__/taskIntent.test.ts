@@ -6,6 +6,9 @@ describe('classifyTaskIntent', () => {
     expect(classifyTaskIntent('привет')).toBe('chat');
     expect(classifyTaskIntent('здравствуйте, как дела?')).toBe('chat');
     expect(classifyTaskIntent('что ты умеешь?')).toBe('chat');
+    expect(classifyTaskIntent('что это?', 'plan')).toBe('chat');
+    expect(classifyTaskIntent('что это?', 'build')).toBe('chat');
+    expect(classifyTaskIntent('посмотри на картинку и скажи, что это')).toBe('chat');
     expect(classifyTaskIntent('объясни простыми словами, что такое async')).toBe('chat');
   });
 

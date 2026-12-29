@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Attachment, ChatSession, ReasoningEffort, TokenUsage } from '../types';
+import { Attachment, ChatSession, PipelineKind, ReasoningEffort, TokenUsage } from '../types';
 import { MAX_ATTACHMENTS_PER_MESSAGE, filesToAttachments } from '../lib/attachments';
 import { REASONING_EFFORT_OPTIONS, normalizeReasoningEffort } from '../lib/reasoning';
 import EyeIndicator, { EyePhase } from './EyeIndicator';
@@ -94,6 +94,9 @@ export default function ChatView(props: {
   onOpenSettings: () => void;
   currentModelKey?: string;
   onModelChange?: (key: string) => void;
+  pipelineMode?: PipelineKind;
+  onPipelineModeChange?: (mode: PipelineKind) => void;
+  onRunPipeline?: (task: string, mode: PipelineKind) => void;
 }) {
   const {
     session, input, setInput, onSend, isGenerating, onStop, noKey, providerName, pluginCommands,
@@ -105,6 +108,9 @@ export default function ChatView(props: {
   const endRef = useRef<HTMLDivElement | null>(null);
   const messagesRef = useRef<HTMLDivElement | null>(null);
   const stickBottomRef = useRef(true);
+  const isGeneratingRef = useRef(isGenerating);
+  isGeneratingRef.current = isGenerating;
+  const lastMessagesScrollTopRef = useRef(0);
   const [showScrollDown, setShowScrollDown] = useState(false);
   const prevMsgCountRef = useRef(0);
   const taRef = useRef<HTMLTextAreaElement | null>(null);
@@ -133,6 +139,16 @@ export default function ChatView(props: {
   const findInputRef = useRef<HTMLInputElement | null>(null);
   const findRangesRef = useRef<Range[]>([]);
   const voiceBaseRef = useRef('');
+  const modeMenuRef = useRef<HTMLDivElement | null>(null);
+  const [modeMenuOpen, setModeMenuOpen] = useState(false);
+  useEffect(() => {
+    if (!modeMenuOpen) return;
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (!modeMenuRef.current?.contains(event.target as Node)) setModeMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOnOutsideClick);
+    return () => document.removeEventListener('pointerdown', closeOnOutsideClick);
+  }, [modeMenuOpen]);
 
   // Фазы глаза: читает (пока идёт чтение) -> пишет (стрим) -> done (короткое моргание).
   const [eyeNow, setEyeNow] = useState(() => Date.now());
@@ -177,7 +193,9 @@ export default function ChatView(props: {
   useEffect(() => {
     const el = messagesRef.current;
     if (!el) return;
-    return startStickFollow(el, () => stickBottomRef.current);
+    // Следуем за ответом только пока он генерируется. После завершения
+    // оставляем scrollTop на месте, чтобы финальная перерисовка не дала микросдвиг.
+    return startStickFollow(el, () => stickBottomRef.current && isGeneratingRef.current);
   }, []);
   useEffect(() => {
     const count = session?.messages.length || 0;
@@ -197,14 +215,20 @@ export default function ChatView(props: {
   function handleMessagesScroll() {
     const el = messagesRef.current;
     if (!el) return;
-    stickBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 90;
+    const currentTop = el.scrollTop;
+    const movedUp = currentTop < lastMessagesScrollTopRef.current - 0.5;
+    const isAtBottom = el.scrollHeight - currentTop - el.clientHeight < 24;
+    if (movedUp) stickBottomRef.current = false;
+    else if (isAtBottom) stickBottomRef.current = true;
+    lastMessagesScrollTopRef.current = currentTop;
     setShowScrollDown(!stickBottomRef.current);
   }
 
   function scrollBottomNow() {
     stickBottomRef.current = true;
     setShowScrollDown(false);
-    // Дальше плавно ведёт следящая анимация (startStickFollow выше)
+    const el = messagesRef.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
   }
 
   // Короткое сяйво композера после завершения генерации (п.12)
@@ -351,8 +375,16 @@ export default function ChatView(props: {
         });
         if (first) { setInput(first.prompt); taRef.current?.focus(); return; }
       }
-      onSend();
+      submitMessage();
     }
+  }
+
+  function submitMessage() {
+    if (props.onRunPipeline && (props.pipelineMode === 'build' || props.pipelineMode === 'plan')) {
+      if (input.trim() || attachments?.length) props.onRunPipeline(input.trim(), props.pipelineMode);
+      return;
+    }
+    onSend();
   }
 
   async function addFiles(files: FileList | File[] | null) {
@@ -606,7 +638,7 @@ export default function ChatView(props: {
           ) : !session || session.messages.length === 0 ? (
             <div className="chat-empty">
               <div className="hello">Чем могу помочь?</div>
-              <div className="hello-sub">Обычный чат в стиле Gemini. Выбери модель сверху и начни диалог.</div>
+              <div className="hello-sub">Начни диалог. Режим Build/Plan можно переключать у кнопки отправки — история этого чата сохранится.</div>
               {noKey && (
                 <div className="inline-note warn" style={{ marginBottom: 18, maxWidth: 620 }}>
                   Для провайдера <b>{providerName}</b> не задан API-ключ — будет демо-ответ.{' '}
@@ -772,7 +804,39 @@ export default function ChatView(props: {
               {isGenerating ? (
                 <button type="button" className="send-btn stop" onClick={onStop} title="Остановить"><span className="send-icon">■</span></button>
               ) : (
-                <button type="button" className="send-btn" onClick={() => onSend()} disabled={!input.trim() && !(attachments?.length)} title="Отправить"><span className="send-icon">➤</span></button>
+                <>
+                  {props.onRunPipeline && props.pipelineMode && props.pipelineMode !== 'chat' && (
+                    <div className="agent-mode-dropdown" ref={modeMenuRef}>
+                      <button
+                        type="button"
+                        className="agent-mode-trigger"
+                        aria-haspopup="menu"
+                        aria-expanded={modeMenuOpen}
+                        onClick={() => setModeMenuOpen((open) => !open)}
+                      >
+                        {props.pipelineMode === 'plan' ? 'Plan' : 'Build'} <span aria-hidden="true">⌄</span>
+                      </button>
+                      {modeMenuOpen && (
+                        <div className="agent-mode-menu" role="menu" aria-label="Режим агента">
+                          {(['build', 'plan'] as const).map((mode) => (
+                            <button
+                              type="button"
+                              role="menuitemradio"
+                              aria-checked={props.pipelineMode === mode}
+                              className={props.pipelineMode === mode ? 'selected' : ''}
+                              key={mode}
+                              onClick={() => { props.onPipelineModeChange?.(mode); setModeMenuOpen(false); }}
+                            >
+                              {mode === 'build' ? 'Build' : 'Plan'}
+                              {props.pipelineMode === mode && <span aria-hidden="true">✓</span>}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  <button type="button" className="send-btn" onClick={submitMessage} disabled={!input.trim() && !(attachments?.length)} title="Отправить"><span className="send-icon">➤</span></button>
+                </>
               )}
             </div>
           </div>
