@@ -51,6 +51,7 @@ contextBridge.exposeInMainWorld('nexus', {
     },
   },
   fs: {
+    openDefaultProject: () => ipcRenderer.invoke('fs:openDefaultProject'),
     pickProject: () => ipcRenderer.invoke('fs:pickProject'),
     listProject: () => ipcRenderer.invoke('fs:listProject'),
     readFile: (rel: string) => ipcRenderer.invoke('fs:readFile', rel),
@@ -111,6 +112,7 @@ export type OnixAPI = {
     onState: (cb: (state: any) => void) => () => void;
   };
   fs: {
+    openDefaultProject: () => Promise<{ root: string; files: any[] } | any>;
     pickProject: () => Promise<{ root: string; files: any[] } | null>;
     listProject: () => Promise<{ root: string; files: any[] } | null>;
     readFile: (rel: string) => Promise<{ ok: boolean; path?: string; content?: string; error?: string }>;

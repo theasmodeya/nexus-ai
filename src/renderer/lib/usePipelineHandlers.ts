@@ -2,6 +2,7 @@ import { type Dispatch, type SetStateAction } from 'react';
 import type { AgentProfile, AppSettings, Attachment, ChatSession, Message, Mode, PipelineKind, PipelineRun, ProjectFileEntry, UpdateStateInfo } from '../types';
 import { buildModelCandidates, findAvailableModel, providerHasKey, sendChat } from './providers';
 import { detectLanguageAndFile, extractCode, parseMultiFileOutput, runPipeline, stageLabelFor } from './pipeline';
+import { appInstruction, detectAppIdentity, entryPathFor, filesToProtocol, normalizeAppFiles } from './appIdentity';
 import { classifyTaskIntent } from './taskIntent';
 import { pluginHookEnabled } from './plugins';
 import { filesToAttachments, MAX_ATTACHMENTS_PER_MESSAGE } from './attachments';
@@ -145,13 +146,21 @@ export default function usePipelineHandlers(ctx: PipelineHandlersCtx) {
     const kind = kindOverride || pipelineMode;
     if (kindOverride) setPipelineMode(kindOverride);
     let deferredAutofix = false;
-  
+
+    // Каждое приложение из Build создаётся в своей папке внутри «Проектов Onix»:
+    // название выводим из запроса, все файлы приложения кладём туда.
+    const appIdentity = kind === 'plan' ? null : detectAppIdentity(task, detected.language, detected.fileName);
+    const appEntryPath = appIdentity ? entryPathFor(appIdentity) : detected.fileName;
+    if (appIdentity) {
+      setTerminalLines((prev) => [...prev, `[app] Создаю приложение «${appIdentity.title}» в папке «Проекты Onix/${appIdentity.folder}» (файлы: ${appIdentity.files.join(', ')}).`]);
+    }
+
     const placeholderRun: PipelineRun = {
       id: uid('run'),
       sessionId: activeSessionId || activeSession?.id || undefined,
       task,
       language: detected.language,
-      fileName: kind === 'plan' ? 'plan.md' : detected.fileName,
+      fileName: kind === 'plan' ? 'plan.md' : appEntryPath,
       stages: settings.agents.map((a) => ({
         agentKey: a.id || a.role,
         role: a.role,
@@ -175,6 +184,7 @@ export default function usePipelineHandlers(ctx: PipelineHandlersCtx) {
         providers: settings.providers,
         shouldFormat: formatterEnabled,
         kind,
+        appInstruction: appIdentity ? appInstruction(appIdentity) : undefined,
         context: [conversationContext ? `--- История этого диалога ---\n${conversationContext}` : '', mentionedContext]
           .filter(Boolean)
           .join('\n\n') || undefined,
@@ -214,19 +224,24 @@ export default function usePipelineHandlers(ctx: PipelineHandlersCtx) {
             }
           }
           if (e.type === 'done') {
+            const isPlanRun = e.run.kind === 'plan';
+            const lang = isPlanRun ? 'markdown' : e.run.language;
+            const parsedFiles = !isPlanRun ? parseMultiFileOutput(e.run.finalCode) : null;
+            const rawOutFiles = parsedFiles || [{ path: e.run.fileName, content: e.run.finalCode }];
+            const outFiles = !isPlanRun && appIdentity ? normalizeAppFiles(rawOutFiles, appIdentity) : rawOutFiles;
+            const outEntryPath = !isPlanRun && appIdentity ? appEntryPath : e.run.fileName;
+            const runForUi: PipelineRun = !isPlanRun && appIdentity
+              ? { ...e.run, fileName: outEntryPath, finalCode: filesToProtocol(outFiles) }
+              : e.run;
             // Сохраняем id placeholder-а, чтобы PipelineCard/StageCard не перемонтировались
             // и раскрытые карточки этапов не схлопывались в конце работы.
-            setPipelineRuns((prev) => prev.map((r) => (r.id === placeholderRun.id ? { ...e.run, id: placeholderRun.id, sessionId: placeholderRun.sessionId } : r)));
+            setPipelineRuns((prev) => prev.map((r) => (r.id === placeholderRun.id ? { ...runForUi, id: placeholderRun.id, sessionId: placeholderRun.sessionId } : r)));
             if (e.run.status === 'cancelled') {
               setTerminalLines((prev) => [...prev, '[cancelled] Конвейер остановлен пользователем. Финальный файл не записан.']);
               const cancelMsg: Message = { id: uid('m'), role: 'assistant', content: '🛑 Конвейер остановлен. Финальный файл не записан.', createdAt: Date.now(), meta: { pipelineRunId: e.run.id } };
               updateSession(session!.id, (s) => ({ ...s, messages: [...s.messages, cancelMsg], updatedAt: Date.now() }));
               return;
             }
-            const isPlanRun = e.run.kind === 'plan';
-            const lang = isPlanRun ? 'markdown' : e.run.language;
-            const parsedFiles = !isPlanRun ? parseMultiFileOutput(e.run.finalCode) : null;
-            const outFiles = parsedFiles || [{ path: e.run.fileName, content: e.run.finalCode }];
             setOpenFiles((prev) => {
               let next = [...prev];
               for (const of1 of outFiles) {
@@ -237,7 +252,7 @@ export default function usePipelineHandlers(ctx: PipelineHandlersCtx) {
               }
               return next;
             });
-            setSelectedFileName(e.run.fileName);
+            setSelectedFileName(outEntryPath);
             // Автопочинка по компиляции: если открыта папка проекта — сначала проверяем
             // компиляцию, и только потом (после возможного цикла исправлений) показываем
             // подтверждение записи. Сама запись на диск — только после «Да».
@@ -249,7 +264,7 @@ export default function usePipelineHandlers(ctx: PipelineHandlersCtx) {
             }
             if (window.nexus?.fs) {
               setPendingDiskWrite({ files: outFiles.map((f) => ({ relPath: f.path, content: f.content })) });
-              setTerminalLines((prev) => [...prev, `[write] Финальный файл готов: ${e.run.fileName}. Ожидаю подтверждение записи на диск...`]);
+              setTerminalLines((prev) => [...prev, `[write] Финальные файлы готовы: ${outFiles.map((f) => f.path).join(', ')}. Ожидаю подтверждение записи на диск...`]);
             }
             if (isPlanRun) {
               setTerminalLines((prev) => [
@@ -260,29 +275,28 @@ export default function usePipelineHandlers(ctx: PipelineHandlersCtx) {
               ]);
             } else {
               const runCmd =
-                lang === 'python' ? `python ${e.run.fileName}` :
+                lang === 'python' ? `python ${outEntryPath}` :
                 lang === 'csharp' ? 'dotnet run' :
-                lang === 'html' ? `открой ${e.run.fileName} в браузере` :
-                lang === 'javascript' ? `node ${e.run.fileName}` :
-                lang === 'typescript' ? `npx tsx ${e.run.fileName}` :
-                lang === 'bash' ? `bash ${e.run.fileName}` :
-                lang === 'rust' ? `rustc ${e.run.fileName} -o app && ./app` :
-                lang === 'go' ? `go run ${e.run.fileName}` :
-                lang === 'java' ? `javac ${e.run.fileName} && java ${e.run.fileName.replace(/\.java$/i, '')}` :
-                `g++ ${e.run.fileName} -o app && ./app`;
+                lang === 'html' ? `открой ${outEntryPath} в браузере` :
+                lang === 'javascript' || lang === 'typescript' ? `открой ${outEntryPath} в браузере` :
+                lang === 'bash' ? `bash ${outEntryPath}` :
+                lang === 'rust' ? `rustc ${outEntryPath} -o app && ./app` :
+                lang === 'go' ? `go run ${outEntryPath}` :
+                lang === 'java' ? `javac ${outEntryPath} && java ${outEntryPath.replace(/\.java$/i, '')}` :
+                `g++ ${outEntryPath} -o app && ./app`;
               setTerminalLines((prev) => [
                 ...prev,
-                `[write] Финальный код записан в ${e.run.fileName} (только после этапа 3).`,
+                `[write] Финальный код записан в ${outEntryPath} (только после этапа 3).`,
                 `[hint] Команда запуска: ${runCmd}`,
                 `[done] Конвейер завершён.`,
               ]);
             }
   
             // add assistant summary message
-            const summary = buildPipelineSummary(e.run);
+            const summary = buildPipelineSummary(runForUi);
             const asst: Message = { id: uid('m'), role: 'assistant', content: summary, createdAt: Date.now(), meta: { pipelineRunId: e.run.id } };
             updateSession(session!.id, (s) => ({ ...s, messages: [...s.messages, asst], updatedAt: Date.now() }));
-            notifyDone('Onix: генерация завершена', e.run.fileName);
+            notifyDone('Onix: генерация завершена', outEntryPath);
           }
         },
       });
@@ -293,12 +307,14 @@ export default function usePipelineHandlers(ctx: PipelineHandlersCtx) {
       // Автопочинка по ошибке компиляции: до 3 попыток Исправлятора с текстом ошибки компилятора.
       if (deferredAutofix && run.status === 'done' && window.nexus?.fs) {
         const fixer = settings.agents.find((a) => a.role === 'fixer');
-        let filesNow = parseMultiFileOutput(run.finalCode) || [{ path: run.fileName, content: run.finalCode }];
-        let finalRun: PipelineRun = run;
+        const rawNow = parseMultiFileOutput(run.finalCode) || [{ path: run.fileName, content: run.finalCode }];
+        let filesNow = appIdentity ? normalizeAppFiles(rawNow, appIdentity) : rawNow;
+        let finalRun: PipelineRun = appIdentity ? { ...run, fileName: appEntryPath, finalCode: filesToProtocol(filesNow) } : run;
         let autofixUsed = 0;
         for (let attempt = 1; attempt <= 3; attempt++) {
           if (pipelineController.signal.aborted) break;
           const primary =
+            filesNow.find((f) => f.path === appEntryPath) ||
             filesNow.find((f) => f.path === run.fileName) ||
             filesNow.find((f) => /\.(cpp|c|hpp|py|cs|js|mjs|ts|rs|go|java|sh)$/i.test(f.path)) ||
             filesNow[0];
@@ -357,15 +373,15 @@ export default function usePipelineHandlers(ctx: PipelineHandlersCtx) {
               messages: [{
                 id: uid('m'),
                 role: 'user',
-                content: `Задача: ${task}\n\nКомпилятор/интерпретатор вернул ошибку:\n${errText}\n\nИсправь код. Верни ПОЛНУЮ исправленную версию: если файлов несколько — в формате === FILE: путь === для каждого файла, если один — обычным блоком кода.\n\nТЕКУЩАЯ ВЕРСИЯ КОДА (после предыдущих исправлений):\n${filesNow.length > 1 ? filesNow.map((f) => `=== FILE: ${f.path} ===\n${f.content}`).join('\n') : filesNow[0]?.content || ''}`,
+                content: `Задача: ${task}\n${appIdentity ? `\n${appInstruction(appIdentity)}\n` : ''}\nКомпилятор/интерпретатор вернул ошибку:\n${errText}\n\nИсправь код. Верни ПОЛНУЮ исправленную версию: если файлов несколько — в формате === FILE: путь === для каждого файла, если один — обычным блоком кода.\n\nТЕКУЩАЯ ВЕРСИЯ КОДА (после предыдущих исправлений):\n${filesNow.length > 1 ? filesNow.map((f) => `=== FILE: ${f.path} ===\n${f.content}`).join('\n') : filesNow[0]?.content || ''}`,
                 createdAt: Date.now(),
               }],
               signal: pipelineController.signal,
             });
             const parsedFix = parseMultiFileOutput(rawFix);
-            filesNow = parsedFix || [{ path: primary.path, content: extractCode(rawFix) + '\n' }];
-            const joined = parsedFix ? rawFix.trim() : filesNow[0].content;
-            finalRun = { ...finalRun, finalCode: joined };
+            const rawFixFiles = parsedFix || [{ path: primary.path, content: extractCode(rawFix) + '\n' }];
+            filesNow = appIdentity ? normalizeAppFiles(rawFixFiles, appIdentity) : rawFixFiles;
+            finalRun = { ...finalRun, fileName: appIdentity ? appEntryPath : finalRun.fileName, finalCode: appIdentity ? filesToProtocol(filesNow) : (parsedFix ? rawFix.trim() : filesNow[0].content) };
             autofixUsed = attempt;
             setPipelineRuns((prev) => prev.map((r) => (r.id === placeholderRun.id ? { ...finalRun, id: placeholderRun.id, sessionId: placeholderRun.sessionId } : r)));
             setOpenFiles((prev) => {

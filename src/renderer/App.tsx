@@ -272,6 +272,17 @@ export default function App() {
           setSessions(cleaned);
         }
         setActiveSessionId(saved.activeSessionId || (saved.sessions?.[0]?.id ?? null));
+        if (!(saved as any).agentUi?.projectRoot) {
+          void (async () => {
+            try {
+              const opened: any = await window.nexus?.fs?.openDefaultProject();
+              if (opened?.root) {
+                setProjectRoot(opened.root);
+                if (Array.isArray(opened.files)) setProjectFiles(opened.files);
+              }
+            } catch {}
+          })();
+        }
         const ui: any = (saved as any).agentUi;
         if (ui) {
           if (ui.pipelineMode === 'plan') setPipelineMode('plan');
@@ -294,6 +305,15 @@ export default function App() {
         const s = createSession('chat', 'Новый чат');
         setSessions([s]);
         setActiveSessionId(s.id);
+        void (async () => {
+          try {
+            const opened: any = await window.nexus?.fs?.openDefaultProject();
+            if (opened?.root) {
+              setProjectRoot(opened.root);
+              if (Array.isArray(opened.files)) setProjectFiles(opened.files);
+            }
+          } catch {}
+        })();
       }
       setHydrated(true);
     })();

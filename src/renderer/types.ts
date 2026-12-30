@@ -339,6 +339,7 @@ declare global {
         onState: (cb: (state: UpdateStateInfo) => void) => () => void;
       };
       fs?: {
+        openDefaultProject: () => Promise<{ root: string; files: ProjectFileEntry[] } | any>;
         pickProject: () => Promise<{ root: string; files: ProjectFileEntry[] } | null>;
         listProject: () => Promise<{ root: string; files: ProjectFileEntry[] } | null>;
         readFile: (rel: string) => Promise<{ ok: boolean; path?: string; content?: string; error?: string }>;

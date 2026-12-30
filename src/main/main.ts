@@ -18,6 +18,7 @@ import { isTrustedAppUrl } from './hardening';
 import { openExternalSafe, killProcessTree, readStore, writeStore } from './store';
 import { getUserPluginsDir, resolveFolderPlugin, scanForPlugins, defaultDiscoverRoots, listInstalledPluginsRaw, installPluginFromFolder, fetchTextCapped, installPluginFromManifestUrl, installBundledExample, FoundPlugin } from './pluginStore';
 import { scanProjectTree, resolveInsideRoot, runProjectFile, compileSourceFile, compileFilesSource, runSourceFile, runProjectTests, gitStatusEntries, gitRun, searchProjectFiles, setCurrentProjectRoot, getCurrentProjectRoot } from './projectRunner';
+import { ensureOnixProjectsRoot, openDefaultOnixProjectsRoot, pickProjectFolder } from './defaultProject';
 
 
 const isDev = !app.isPackaged;
@@ -319,12 +320,15 @@ app.whenReady().then(() => {
     }
   });
 
-  handleTrusted('fs:pickProject', async () => {
-    const res = await dialog.showOpenDialog({ properties: ['openDirectory'] });
-    if (res.canceled || !res.filePaths.length) return null;
-    setCurrentProjectRoot(path.resolve(res.filePaths[0]));
-    return { root: getCurrentProjectRoot(), files: scanProjectTree(getCurrentProjectRoot()!) };
+  handleTrusted('fs:openDefaultProject', async () => {
+    try {
+      const opened = openDefaultOnixProjectsRoot();
+      return { root: opened.root, files: opened.files };
+    } catch (e: any) {
+      return { error: String(e?.message || e) };
+    }
   });
+  handleTrusted('fs:pickProject', async () => pickProjectFolder());
   handleTrusted('fs:listProject', () => {
     if (!getCurrentProjectRoot()) return null;
     return { root: getCurrentProjectRoot(), files: scanProjectTree(getCurrentProjectRoot()!) };
@@ -487,7 +491,12 @@ app.whenReady().then(() => {
 
   initAutoUpdater();
 
-
+  // Папка проектов Onix создаётся при запуске и выбрана по умолчанию:
+  // новые приложения сразу попадают в «Документы/Проекты Onix/<название приложения>».
+  try {
+    const defaultRoot = ensureOnixProjectsRoot();
+    if (!getCurrentProjectRoot()) setCurrentProjectRoot(defaultRoot);
+  } catch {}
 
   createWindow();
 

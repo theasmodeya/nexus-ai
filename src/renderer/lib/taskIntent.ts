@@ -13,8 +13,16 @@ export function classifyTaskIntent(task: string, mode?: 'build' | 'plan' | 'chat
   // Обычный разговор (приветствие, вопрос, запрос про картинку) никогда не
   // превращается в код или план — даже в Build/Plan. Явная код/план-задача ниже побеждает разговорные слова.
   if (questionWords.test(lower) && !codeVerbs.test(lower) && !codeExt.test(text) && !langWords.test(lower)) return 'chat';
-  if (mode === 'plan') return 'plan';
-  if (mode === 'build') return 'code';
+  // Вопросы-объяснения («расскажи про Python», «что такое сортировка», «почему код не работает»)
+  // остаются разговором, даже если там упомянут язык/код: код — только при явной просьбе создать/исправить.
+  const explicitCreate = /(напиш|сдела|созда|разработай|реализуй|почини|исправь|добавь|перепиш|собери|оптимизир|рефактор)/i.test(lower);
+  if (questionWords.test(lower) && !explicitCreate && !/(план|спланируй|составь план)/i.test(lower)) return 'chat';
+  if (mode === 'plan') {
+    // В Plan обычные истории/вопросы без плана остаются разговором, а не планом.
+    if (/(план|спланируй|составь план|roadmap|шаг[аи]?\s+реализац)/i.test(lower)) return 'plan';
+    if (codeExt.test(text) || langWords.test(lower) || codeVerbs.test(lower) || fileWords.test(lower)) return 'plan';
+    return 'chat';
+  }
   if (codeExt.test(text) || langWords.test(lower) || codeVerbs.test(lower) || fileWords.test(lower)) {
     return text.length < 80 && /(план|спланируй|составь план)/i.test(lower) ? 'plan' : 'code';
   }

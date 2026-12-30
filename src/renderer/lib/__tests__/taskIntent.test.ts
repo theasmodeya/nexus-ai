@@ -24,6 +24,19 @@ describe('classifyTaskIntent', () => {
     expect(classifyTaskIntent('спланируй разработку калькулятора')).toBe('plan');
   });
 
+  it('in Build mode ordinary talk stays chat and only explicit asks become code', () => {
+    expect(classifyTaskIntent('привет, как дела?', 'build')).toBe('chat');
+    expect(classifyTaskIntent('расскажи анекдот', 'build')).toBe('chat');
+    expect(classifyTaskIntent('почему небо синее?', 'build')).toBe('chat');
+    expect(classifyTaskIntent('посоветуй, что приготовить на ужин', 'build')).toBe('chat');
+    expect(classifyTaskIntent('спасибо, понятно', 'plan')).toBe('chat');
+    expect(classifyTaskIntent('расскажи про Python', 'build')).toBe('chat');
+    expect(classifyTaskIntent('объясни, что такое Python', 'build')).toBe('chat');
+    expect(classifyTaskIntent('почему этот код не работает?', 'build')).toBe('chat');
+    expect(classifyTaskIntent('сделай приложение «Заметки» на Python', 'build')).toBe('code');
+    expect(classifyTaskIntent('напиши калькулятор на C++', 'build')).toBe('code');
+  });
+
   it('respects explicit modes', () => {
     expect(classifyTaskIntent('напиши калькулятор на C++', 'chat')).toBe('chat');
     expect(classifyTaskIntent('привет', 'plan')).toBe('chat');

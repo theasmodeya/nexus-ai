@@ -554,17 +554,18 @@ const MULTI_FILE_PROTOCOL = `Если решение состоит из нес�
 \`\`\`
 Если файл один — просто один блок \`\`\` с кодом, без заголовка FILE:.`;
 
-function buildStageInput(role: PipelineStageName, task: string, lang: LanguageInfo, fileName: string, previousCode?: string, context?: string): string {
+function buildStageInput(role: PipelineStageName, task: string, lang: LanguageInfo, fileName: string, previousCode?: string, context?: string, appInstructionText?: string): string {
+  const appBlock = appInstructionText ? `\n\n${appInstructionText}` : '';
   if (role === 'coder') {
-    return `Задача: ${task}\nЯзык: ${lang.name}\nГлавный файл: ${fileName}\nНапиши полный рабочий код.\n${MULTI_FILE_PROTOCOL}${context ? `\n\n${context}` : ''}`;
+    return `Задача: ${task}\nЯзык: ${lang.name}\nГлавный файл: ${fileName}\nНапиши полный рабочий код.\n${MULTI_FILE_PROTOCOL}${appBlock}${context ? `\n\n${context}` : ''}`;
   }
   if (role === 'reviewer') {
-    return `Задача: ${task}\nЯзык: ${lang.name}\nИмя файла: ${fileName}\nВот код от кодировщика. Улучши его (читаемость, структура, лишнее убрать), но сохрани поведение.\n\nКОД:\n\`\`\`\n${previousCode || ''}\n\`\`\``;
+    return `Задача: ${task}\nЯзык: ${lang.name}\nИмя файла: ${fileName}\nВот код от кодировщика. Улучши его (читаемость, структура, лишнее убрать), но сохрани поведение. Сохрани многофайловый формат === FILE: ... === и папку приложения, если они есть.\n\nКОД:\n\`\`\`\n${previousCode || ''}\n\`\`\`${appBlock}`;
   }
   if (role === 'fixer') {
-    return `Задача: ${task}\nЯзык: ${lang.name}\nГлавный файл: ${fileName}\nВот код после ревью. Найди и исправь ошибки и граничные случаи. Верни финальную версию.\n${MULTI_FILE_PROTOCOL}\n\nКОД:\n\`\`\`\n${previousCode || ''}\n\`\`\``;
+    return `Задача: ${task}\nЯзык: ${lang.name}\nГлавный файл: ${fileName}\nВот код после ревью. Найди и исправь ошибки и граничные случаи. Верни финальную версию.\n${MULTI_FILE_PROTOCOL}${appBlock}\n\nКОД:\n\`\`\`\n${previousCode || ''}\n\`\`\``;
   }
-  return `Задача: ${task}\nЯзык: ${lang.name}\nГлавный файл: ${fileName}\nВот результат предыдущего этапа. Выполни свою задачу по своей системной инструкции и верни полный результат целиком (код — в формате ниже, текст — обычным текстом).\n${MULTI_FILE_PROTOCOL}${context ? `\n\n${context}` : ''}\n\nПРЕДЫДУЩИЙ РЕЗУЛЬТАТ:\n\`\`\`\n${previousCode || ''}\n\`\`\``;
+  return `Задача: ${task}\nЯзык: ${lang.name}\nГлавный файл: ${fileName}\nВот результат предыдущего этапа. Выполни свою задачу по своей системной инструкции и верни полный результат целиком (код — в формате ниже, текст — обычным текстом).\n${MULTI_FILE_PROTOCOL}${appBlock}${context ? `\n\n${context}` : ''}\n\nПРЕДЫДУЩИЙ РЕЗУЛЬТАТ:\n\`\`\`\n${previousCode || ''}\n\`\`\``;
 }
 
 export type PipelineEvent =
@@ -591,6 +592,7 @@ export async function runPipeline(opts: {
   autoCheckAgents?: boolean;
   kind?: PipelineKind;
   context?: string;
+  appInstruction?: string;
   attachments?: Attachment[];
   signal?: AbortSignal;
   onAgentModelResolved?: (agentKey: string, info: AgentModelResolvedInfo) => void;
@@ -706,7 +708,7 @@ export async function runPipeline(opts: {
         }
         const userInput = kind === 'plan'
           ? planStageInput(agent.role, task, info, targetFileName, previousCode)
-          : buildStageInput(agent.role, task, info, fileName, previousCode, opts.context);
+          : buildStageInput(agent.role, task, info, fileName, previousCode, opts.context, opts.appInstruction);
         const effectiveSystemPrompt = kind === 'plan' ? ((PLAN_AGENT_PROMPTS as Record<string, string>)[agent.role] || agent.systemPrompt) : agent.systemPrompt;
         // Реальный запрос к задаче. Если модель всё же недоступна (404/503),
         // сами пробуем следующую доступную модель того же провайдера (до 3 запасных),
