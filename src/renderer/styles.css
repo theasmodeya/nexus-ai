@@ -1624,12 +1624,12 @@ option:checked { background-color: #ffffff; color: #111318; }
 /* Компактные контролы плашки чата (помещается в полосе гирлянды) */
 .chat-topbar .chip,
 .chat-topbar .btn {
-  padding: 4px 10px;
+  padding: 3px 9px;
   font-size: 12px;
-  line-height: 1.35;
+  line-height: 1.3;
 }
 .chat-topbar .model-select {
-  padding: 4px 8px;
+  padding: 3px 8px;
   font-size: 12px;
 }
 .chat-topbar .compare-second-label { gap: 6px; font-size: 12px; }
@@ -2177,20 +2177,27 @@ body, .app-shell, .content, .sidebar, .statusbar, .chat-messages, .composer, .ag
   min-width: 0;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: center;
   padding: 0 10px;
 }
-/* Компактная панель чата: узкая и в два ряда по высоте, а не растянутая на всю ширину */
+/* Панель чата: обычная ширина, одна строка, маленькая высота (как тонкая полоска вкладок) */
 .topbar-chat-slot .chat-topbar {
   margin-top: 0;
-  width: auto;
-  max-width: 400px;
-  flex-wrap: wrap;
-  row-gap: 6px;
+  width: 100%;
+  max-width: 980px;
+  flex-wrap: nowrap;
+  padding: 4px 12px;
+  gap: 10px;
 }
 .topbar-chat-slot .chat-topbar .effort-select { min-width: 96px; }
 .topbar-chat-slot .chat-topbar .compare-second-select { min-width: 150px; }
-.topbar-chat-slot .chat-topbar-hint { flex: 1 1 100%; order: 3; }
+.topbar-chat-slot .chat-topbar-hint {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 @media (max-width: 1150px) {
   .topbar-chat-slot .chat-topbar { flex-wrap: wrap; justify-content: center; }
 }
@@ -2459,9 +2466,9 @@ button, input, select, textarea { transition: border-color .18s var(--nx-ease), 
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; box-shadow: var(--nx-focus); }
 
 .topbar {
-  height: 58px;
-  min-height: 58px;
-  padding: 0 18px;
+  height: auto;
+  min-height: 46px;
+  padding: 5px 18px;
   background: rgba(15, 18, 26, .82);
   border-bottom-color: var(--nx-line);
   backdrop-filter: blur(18px) saturate(1.25);

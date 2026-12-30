@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import BlurText from './reactbits/BlurText';
-import { AlertTriangle, ArrowDown, Ban, Calculator, Check, CheckCircle2, ClipboardCheck, CodeXml, Copy, FileCode2, FileText, Folder, FolderOpen, GitBranch, Hammer, Lightbulb, Loader2, MessageSquare, Paperclip, Play, Puzzle, Ruler, Save, ScanSearch, Search, Settings, SkipForward, Sparkles, Square, Timer, Wrench, X } from 'lucide-react';
+import { AlertTriangle, ArrowDown, Ban, Calculator, Check, CheckCircle2, ClipboardCheck, Clock, CodeXml, Copy, FileCode2, FileText, Folder, FolderOpen, GitBranch, Hammer, Lightbulb, MessageSquare, Paperclip, Play, Puzzle, Ruler, Save, ScanSearch, Search, Settings, SkipForward, Sparkles, Square, Timer, Wrench, X } from 'lucide-react';
 import type * as monacoTypes from 'monaco-editor';
 import editorWorker from 'monaco-editor/editor/editor.worker.js?worker';
 import jsonWorker from 'monaco-editor/language/json/json.worker.js?worker';
@@ -103,7 +103,7 @@ function MonacoCodeEditor(props: { value: string; language: string; theme?: stri
 }
 function statusIcon(s: PipelineStageResult['status']) {
   if (s === 'done') return <CheckCircle2 size={15} style={{ color: '#3ecf8e', verticalAlign: -3 }} />;
-  if (s === 'running') return <Loader2 size={15} className="lucide-spin" style={{ color: '#f2d98a', verticalAlign: -3 }} />;
+  if (s === 'running') return <Clock size={15} style={{ color: '#f2d98a', verticalAlign: -3 }} />;
   if (s === 'error') return <AlertTriangle size={15} style={{ color: '#f2a0a0', verticalAlign: -3 }} />;
   if (s === 'skipped') return <SkipForward size={15} style={{ color: 'var(--text-dim)', verticalAlign: -3 }} />;
   if (s === 'cancelled') return <Ban size={15} style={{ color: '#f2a0a0', verticalAlign: -3 }} />;
@@ -363,6 +363,20 @@ export default function AgentView(props: {
     setShowFeedDown(false);
     // Дальше плавно ведёт следящая анимация (startStickFollow выше)
   }
+  // При отправке своего сообщения всегда плавно уезжаем к концу ленты,
+  // даже если пользователь сейчас листает историю выше.
+  function forceFeedToLatest() {
+    stickFeedRef.current = true;
+    setShowFeedDown(false);
+    requestAnimationFrame(() => {
+      const el = feedRef.current;
+      if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+      setTimeout(() => {
+        const el2 = feedRef.current;
+        if (el2 && stickFeedRef.current) el2.scrollTo({ top: el2.scrollHeight, behavior: 'smooth' });
+      }, 180);
+    });
+  }
   function handleTermScroll() {
     const el = termRef.current;
     if (!el) return;
@@ -397,7 +411,7 @@ export default function AgentView(props: {
         });
         if (first) { setAgentInput(first.prompt); return; }
       }
-      if (!busy) onRun();
+      if (!busy) { forceFeedToLatest(); onRun(); }
     }
   }
 
@@ -650,6 +664,7 @@ export default function AgentView(props: {
                       setAgentInput(isPlan ? 'Составь план: ' : 'Сделай: ');
                       return;
                     }
+                    forceFeedToLatest();
                     onRun();
                   }}
                   disabled={busy || (!agentInput.trim() && !attachments?.length)}

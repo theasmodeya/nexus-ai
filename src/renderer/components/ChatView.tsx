@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, ArrowDown, ArrowUp, Ban, Bot, Brain, Calculator, Check, CheckCircle2, ChevronDown, KeyRound, Loader2, Mic, Paperclip, Puzzle, Scale, Search, SendHorizontal, Square, Star, ThumbsUp, X, XCircle } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowUp, Ban, Bot, Brain, Calculator, Check, CheckCircle2, ChevronDown, KeyRound, Mic, Paperclip, Puzzle, Scale, Search, SendHorizontal, Square, Star, ThumbsUp, X, XCircle } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { Attachment, ChatSession, PipelineKind, ReasoningEffort, TokenUsage } from '../types';
 import { MAX_ATTACHMENTS_PER_MESSAGE, filesToAttachments } from '../lib/attachments';
@@ -386,6 +386,18 @@ export default function ChatView(props: {
       if (input.trim() || attachments?.length) props.onRunPipeline(input.trim(), props.pipelineMode);
       return;
     }
+    // Своё сообщение всегда показываем: даже если пользователь листает историю выше,
+    // плавно уезжаем к концу чата (новому сообщению), а дальше ведёт stick-follow.
+    stickBottomRef.current = true;
+    setShowScrollDown(false);
+    requestAnimationFrame(() => {
+      const el = messagesRef.current;
+      if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+      setTimeout(() => {
+        const el2 = messagesRef.current;
+        if (el2 && stickBottomRef.current) el2.scrollTo({ top: el2.scrollHeight, behavior: 'smooth' });
+      }, 150);
+    });
     onSend();
   }
 
@@ -568,7 +580,7 @@ export default function ChatView(props: {
             <span className={`status-pill ${chatModelStatusCls || ''}`} title={chatModelStatusMessage || ''}>{chatModelStatusCls === 'ok' ? <CheckCircle2 size={13} style={{ verticalAlign: -2, marginRight: 4 }} /> : chatModelStatusCls === 'err' ? (chatModelStatusText.includes('ключ') || chatModelStatusText.includes('Ключ') ? <KeyRound size={13} style={{ verticalAlign: -2, marginRight: 4 }} /> : <XCircle size={13} style={{ verticalAlign: -2, marginRight: 4 }} />) : chatModelStatusCls === 'warn' ? (chatModelStatusText.startsWith('Проверка отменена') ? <Ban size={13} style={{ verticalAlign: -2, marginRight: 4 }} /> : <AlertTriangle size={13} style={{ verticalAlign: -2, marginRight: 4 }} />) : null}{chatModelStatusText}</span>
           )}
           <button className="btn ghost" style={{ padding: '5px 10px', fontSize: 12 }} disabled={chatAutoPicking} onClick={() => onAutoPickChatModel?.()} title="Проверить модели провайдера и выбрать доступную (как у агентов)">
-            {chatAutoPicking ? <><Loader2 size={14} className="lucide-spin" style={{ verticalAlign: -2, marginRight: 5 }} />Подбираем...</> : <><Search size={14} style={{ verticalAlign: -2, marginRight: 5 }} />Подобрать модель</>}
+            {chatAutoPicking ? 'Подбираем...' : <><Search size={14} style={{ verticalAlign: -2, marginRight: 5 }} />Подобрать модель</>}
           </button>
         </span>
       </div>

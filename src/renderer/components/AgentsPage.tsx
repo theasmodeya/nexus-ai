@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, Ban, CheckCircle2, ChevronDown, Gem, Home, KeyRound, Loader2, PiggyBank, Plus, Search, Sparkles, Store, Trash2, XCircle } from 'lucide-react';
+import { AlertTriangle, Ban, CheckCircle2, ChevronDown, Clock, Gem, Home, KeyRound, PiggyBank, Plus, Search, Sparkles, Store, Trash2, XCircle } from 'lucide-react';
 import { AgentProfile, AppSettings } from '../types';
 import { providerHasKey } from '../lib/providers';
 import { AGENT_PRESETS, agentCategories, presetToAgent } from '../lib/agentPresets';
@@ -32,7 +32,7 @@ function statusPill(agent: AgentProfile): { cls: string; label: string } {
 
 function StatusPillIcon({ cls, status }: { cls: string; status?: AgentProfile['modelStatus'] }) {
   const style = { verticalAlign: -3, marginRight: 4 } as const;
-  if (status === 'checking') return <Loader2 size={13} className="lucide-spin" style={style} />;
+  if (status === 'checking') return <Clock size={13} style={style} />;
   if (cls === 'ok') return <CheckCircle2 size={13} style={style} />;
   if (cls === 'err') return status === 'cancelled' ? <Ban size={13} style={style} /> : status === 'no_key' || status === 'auth' ? <KeyRound size={13} style={style} /> : <XCircle size={13} style={style} />;
   if (cls === 'warn') return <AlertTriangle size={13} style={style} />;
@@ -196,7 +196,7 @@ export default function AgentsPage(props: {
             rows={2}
           />
           <button className="btn primary" onClick={() => void runAutoPick()} disabled={autoBusy || !autoTask.trim() || !onAutoPickForTask} style={{ marginTop: 10 }}>
-            {autoBusy ? <><Loader2 size={15} className="lucide-spin" style={{ verticalAlign: -3, marginRight: 6 }} />Нейросеть выбирает агентов…</> : <><Sparkles size={15} style={{ verticalAlign: -3, marginRight: 6 }} />Подобрать агентов нейросетью</>}
+            {autoBusy ? 'Нейросеть выбирает агентов…' : <><Sparkles size={15} style={{ verticalAlign: -3, marginRight: 6 }} />Подобрать агентов нейросетью</>}
           </button>
           {autoResult && <div className="small-muted" style={{ marginTop: 8 }}>{autoResult}</div>}
         </div>
@@ -296,7 +296,7 @@ export default function AgentsPage(props: {
           </div>
         </div>
         <button className="btn primary" onClick={onAutoPickAll} disabled={anyPicking}>
-          {picking['__all'] ? <><Loader2 size={15} className="lucide-spin" style={{ verticalAlign: -3, marginRight: 6 }} />Подбираем...</> : <><Search size={15} style={{ verticalAlign: -3, marginRight: 6 }} />Подобрать всем агентам</>}
+          {picking['__all'] ? 'Подбираем...' : <><Search size={15} style={{ verticalAlign: -3, marginRight: 6 }} />Подобрать всем агентам</>}
         </button>
       </div>
 
@@ -376,7 +376,7 @@ export default function AgentsPage(props: {
 
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
               <button className="btn" onClick={() => onAutoPickAgent(key)} disabled={isPicking || anyPicking}>
-                {isPicking ? <><Loader2 size={15} className="lucide-spin" style={{ verticalAlign: -3, marginRight: 6 }} />Проверяем модели...</> : <><Search size={15} style={{ verticalAlign: -3, marginRight: 6 }} />Подобрать доступную модель</>}
+                {isPicking ? 'Проверяем модели...' : <><Search size={15} style={{ verticalAlign: -3, marginRight: 6 }} />Подобрать доступную модель</>}
               </button>
               {!hasKey && (
                 <span className="small-muted" style={{ marginTop: 0, color: '#e8c86a' }}>

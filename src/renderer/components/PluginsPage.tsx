@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Compass, Dices, Download, Loader2, Package, RefreshCw, Search, X } from 'lucide-react';
+import { Check, Compass, Dices, Download, Package, RefreshCw, Search, X } from 'lucide-react';
 import { DiscoveredPlugin, PluginDef } from '../types';
 import { manifestToPluginDef } from '../lib/plugins';
 import {
@@ -351,7 +351,7 @@ export default function PluginsPage(props: {
                   onKeyDown={(e) => { if (e.key === 'Enter') void loadRemoteCatalogIndex(); }}
                 />
                 <button className="btn ghost" style={{ padding: '6px 12px', fontSize: 12 }} disabled={!indexUrl.trim() || catalogLoading || !hasDesktop} onClick={() => void loadRemoteCatalogIndex()} title="Скачать индекс каталога по ссылке; записи перекрывают встроенные с тем же id">
-                  {catalogLoading ? <><Loader2 size={13} className="lucide-spin" style={{ verticalAlign: -2, marginRight: 4 }} />Загружаем…</> : <><RefreshCw size={13} style={{ verticalAlign: -2, marginRight: 4 }} />Загрузить индекс</>}
+                  {catalogLoading ? 'Загружаем…' : <><RefreshCw size={13} style={{ verticalAlign: -2, marginRight: 4 }} />Загрузить индекс</>}
                 </button>
                 {remoteCatalog.length > 0 && (
                   <>
@@ -425,14 +425,14 @@ export default function PluginsPage(props: {
                         {installed ? (
                           updateAvailable ? (
                             <button className="btn primary" style={{ padding: '6px 12px', fontSize: 12 }} disabled={!hasDesktop || busied} onClick={() => void installCatalogEntry(entry, true)} title={`Обновить с v${installedPlugin?.version} до v${entry.version}`}>
-                              {busied ? <><Loader2 size={13} className="lucide-spin" style={{ verticalAlign: -2, marginRight: 4 }} />Обновляем…</> : `Обновить до v${entry.version}`}
+                              {busied ? 'Обновляем…' : `Обновить до v${entry.version}`}
                             </button>
                           ) : (
                             <span className="small-muted" style={{ marginTop: 0 }}>уже в Onix</span>
                           )
                         ) : installable ? (
                           <button className="btn primary" style={{ padding: '6px 12px', fontSize: 12 }} disabled={!hasDesktop || busied} onClick={() => void installCatalogEntry(entry)} title={entry.bundledExample ? 'Установить встроенный пак из приложения' : 'Скачать plugin.json по HTTPS и установить'}>
-                            {busied ? <><Loader2 size={13} className="lucide-spin" style={{ verticalAlign: -2, marginRight: 4 }} />Устанавливаем…</> : <><Download size={13} style={{ verticalAlign: -2, marginRight: 4 }} />Установить</>}
+                            {busied ? 'Устанавливаем…' : <><Download size={13} style={{ verticalAlign: -2, marginRight: 4 }} />Установить</>}
                           </button>
                         ) : (
                           <button className="btn ghost" style={{ padding: '6px 12px', fontSize: 12 }} disabled title="Это плагин OpenCode на JS — напрямую не ставится, его идею можно адаптировать под plugin.json">
