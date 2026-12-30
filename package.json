@@ -1,6 +1,6 @@
 {
     "name": "onix-ai",
-    "version": "0.5.52",
+    "version": "0.5.53",
     "private": true,
     "description": "Onix - multi-agent AI desktop app",
     "main": "dist-electron/main/main.js",
@@ -10,13 +10,13 @@
         "prismjs": "1.30.0",
         "electron-updater": {
             "semver": "7.8.6"
-  },
-  "electron-builder": {
-    "app-builder-lib": {
-      "minimatch": "11.0.28",
-      "semver": "7.8.6",
-      "tar": "8.2.2"
-    }
+        },
+        "electron-builder": {
+            "app-builder-lib": {
+                "minimatch": "11.0.28",
+                "semver": "7.8.6",
+                "tar": "8.2.2"
+            }
         }
     },
     "scripts": {
@@ -39,6 +39,7 @@
     },
     "dependencies": {
         "electron-updater": "^6.8.11",
+        "lucide-react": "^1.97.0",
         "monaco-editor": "^0.58.0",
         "qrcode": "^1.5.4",
         "react": "^18.3.1",

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Check, Copy } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 // Лёгкий Prism: только языки, которые реально встречаются в ответах/коде.
@@ -68,7 +69,7 @@ export function CodeBlock(props: { children?: React.ReactNode; className?: strin
           }
         }}
       >
-        {copied ? '✓ Скопировано' : '⧉ Копировать'}
+        {copied ? <><Check size={12} style={{ verticalAlign: -2, marginRight: 4 }} />Скопировано</> : <><Copy size={12} style={{ verticalAlign: -2, marginRight: 4 }} />Копировать</>}
       </button>
       )}
       <HL style={(props.light ? oneLight : vscDarkPlus) as any} language={lang || 'text'} PreTag="div">

@@ -1,4 +1,5 @@
 import React from 'react';
+import { AlertTriangle, Ban, CheckCircle2, ChevronDown, Gem, Home, KeyRound, Loader2, PiggyBank, Plus, Search, Sparkles, Store, Trash2, XCircle } from 'lucide-react';
 import { AgentProfile, AppSettings } from '../types';
 import { providerHasKey } from '../lib/providers';
 import { AGENT_PRESETS, agentCategories, presetToAgent } from '../lib/agentPresets';
@@ -7,24 +8,33 @@ function statusPill(agent: AgentProfile): { cls: string; label: string } {
   const time = agent.modelCheckedAt ? new Date(agent.modelCheckedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
   switch (agent.modelStatus) {
     case 'checking':
-      return { cls: 'warn', label: '⏳ Проверяется...' };
+      return { cls: 'warn', label: 'Проверяется...' };
     case 'ok':
-      return { cls: 'ok', label: `✅ Доступна${time ? ' · ' + time : ''}` };
+      return { cls: 'ok', label: `Доступна${time ? ' · ' + time : ''}` };
     case 'not_found':
-      return { cls: 'err', label: `❌ Недоступна (404)${time ? ' · ' + time : ''}` };
+      return { cls: 'err', label: `Недоступна (404)${time ? ' · ' + time : ''}` };
     case 'temp_unavailable':
-      return { cls: 'warn', label: `⚠️ Временно недоступна (429/503)${time ? ' · ' + time : ''}` };
+      return { cls: 'warn', label: `Временно недоступна (429/503)${time ? ' · ' + time : ''}` };
     case 'no_key':
-      return { cls: 'err', label: '🔑 Нет API-ключа' };
+      return { cls: 'err', label: 'Нет API-ключа' };
     case 'auth':
-      return { cls: 'err', label: '🔑 Ключ отклонён (401/403)' };
+      return { cls: 'err', label: 'Ключ отклонён (401/403)' };
     case 'cancelled':
-      return { cls: 'warn', label: `🛑 Проверка отменена${time ? ' · ' + time : ''}` };
+      return { cls: 'warn', label: `Проверка отменена${time ? ' · ' + time : ''}` };
     case 'error':
-      return { cls: 'err', label: `⚠️ Ошибка проверки${time ? ' · ' + time : ''}` };
+      return { cls: 'err', label: `Ошибка проверки${time ? ' · ' + time : ''}` };
     default:
       return { cls: '', label: 'Не проверялась' };
   }
+}
+
+function StatusPillIcon({ cls, status }: { cls: string; status?: AgentProfile['modelStatus'] }) {
+  const style = { verticalAlign: -3, marginRight: 4 } as const;
+  if (status === 'checking') return <Loader2 size={13} className="lucide-spin" style={style} />;
+  if (cls === 'ok') return <CheckCircle2 size={13} style={style} />;
+  if (cls === 'err') return status === 'cancelled' ? <Ban size={13} style={style} /> : status === 'no_key' || status === 'auth' ? <KeyRound size={13} style={style} /> : <XCircle size={13} style={style} />;
+  if (cls === 'warn') return <AlertTriangle size={13} style={style} />;
+  return null;
 }
 
 function TemperatureField(props: { value: number; onChange: (v: number) => void }) {
@@ -104,6 +114,14 @@ export default function AgentsPage(props: {
     setNewDesc('');
   }
 
+  // Магазин агентов — в самом начале страницы, сворачивается одним кликом (состояние запоминается).
+  const [storeOpen, setStoreOpen] = React.useState<boolean>(() => {
+    try { return localStorage.getItem('onix-agent-store-open') !== '0'; } catch { return true; }
+  });
+  React.useEffect(() => {
+    try { localStorage.setItem('onix-agent-store-open', storeOpen ? '1' : '0'); } catch {}
+  }, [storeOpen]);
+
   // Каталог 24 агентов: выбор чекбоксами + навык автоподбора нейросетью
   const [selectedSlugs, setSelectedSlugs] = React.useState<string[]>([]);
   const [autoTask, setAutoTask] = React.useState('');
@@ -133,7 +151,7 @@ export default function AgentsPage(props: {
     setAutoResult('');
     try {
       const res = await onAutoPickForTask(autoTask);
-      setAutoResult(res.error ? `⚠️ ${res.error}` : `✨ Добавлено в цепочку: ${res.added.join(', ')}`);
+      setAutoResult(res.error ? res.error : `Добавлено в цепочку: ${res.added.join(', ')}`);
       if (!res.error) setAutoTask('');
     } finally {
       setAutoBusy(false);
@@ -147,18 +165,74 @@ export default function AgentsPage(props: {
         Агенты работают по цепочке в порядке списка: результат каждого этапа передаётся следующему. В файл записывается только финальный результат последнего этапа. Можно добавлять своих агентов (они появятся в конце цепочки) — для каждого выбираются своя модель, температура и системная инструкция.
       </p>
 
+      <div className="provider-card">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <Store size={19} />
+          <div style={{ fontWeight: 650 }}>Магазин агентов — 24 специалиста</div>
+          <span className="small-muted" style={{ marginTop: 0 }}>выбрано: {selectedSlugs.length}</span>
+          <button
+            className="btn ghost"
+            onClick={() => setStoreOpen((v) => !v)}
+            title={storeOpen ? 'Скрыть магазин агентов' : 'Показать магазин агентов'}
+            style={{ marginLeft: 'auto' }}
+          >
+            {storeOpen ? 'Скрыть' : 'Показать'}{' '}
+            <ChevronDown size={15} style={{ transform: storeOpen ? 'rotate(180deg)' : 'none', transition: 'transform .18s ease', verticalAlign: -3 }} />
+          </button>
+        </div>
+        <div className="small-muted" style={{ marginTop: 4, marginBottom: storeOpen ? 12 : 0 }}>Отметь нужных агентов чекбоксами и нажми «Добавить выбранных» — они встанут в конец цепочки со своей моделью (активной в чате), промпт можно поправить в карточке ниже.</div>
+        {storeOpen && (<>
+
+        <div style={{ border: '1px solid var(--border-soft)', borderRadius: 12, padding: 12, marginBottom: 14, background: 'rgba(255,255,255,0.03)' }}>
+          <div style={{ fontWeight: 650, marginBottom: 4 }}><Sparkles size={16} style={{ verticalAlign: -3, marginRight: 6 }} />Навык: нейросеть подберёт агентов сама</div>
+          <div className="small-muted" style={{ marginTop: 0, marginBottom: 8 }}>Опиши задачу — модель посмотрит каталог и возьмёт себе нужных специалистов (до 5), они добавятся в цепочку автоматически.</div>
+          <textarea
+            value={autoTask}
+            onChange={(e) => setAutoTask(e.target.value)}
+            placeholder="Например: напиши сайт-визитку кофейни с меню и формой брони, проверь код и добавь тесты"
+            rows={2}
+          />
+          <button className="btn primary" onClick={() => void runAutoPick()} disabled={autoBusy || !autoTask.trim() || !onAutoPickForTask} style={{ marginTop: 10 }}>
+            {autoBusy ? <><Loader2 size={15} className="lucide-spin" style={{ verticalAlign: -3, marginRight: 6 }} />Нейросеть выбирает агентов…</> : <><Sparkles size={15} style={{ verticalAlign: -3, marginRight: 6 }} />Подобрать агентов нейросетью</>}
+          </button>
+          {autoResult && <div className="small-muted" style={{ marginTop: 8 }}>{autoResult}</div>}
+        </div>
+
+        {agentCategories().map((cat) => (
+          <div key={cat} style={{ marginBottom: 12 }}>
+            <div className="small-muted" style={{ fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', marginBottom: 6 }}>{cat}</div>
+            {AGENT_PRESETS.filter((p) => p.category === cat).map((p) => {
+              const added = isPresetAdded(p.slug);
+              return (
+                <label key={p.slug} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 8px', borderRadius: 9, cursor: added ? 'default' : 'pointer', opacity: added ? 0.75 : 1 }}>
+                  <input type="checkbox" checked={added || selectedSlugs.includes(p.slug)} disabled={added} onChange={() => togglePreset(p.slug)} />
+                  <span style={{ fontWeight: 650, whiteSpace: 'nowrap' }}>{p.label}</span>
+                  <span className="small-muted" style={{ marginTop: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.description}</span>
+                  {added && <span className="status-pill ok" style={{ marginLeft: 'auto' }}>Добавлен</span>}
+                </label>
+              );
+            })}
+          </div>
+        ))}
+        <button className="btn primary" onClick={addSelectedPresets} disabled={!selectedSlugs.length || !onAddAgents} style={{ marginTop: 4 }}>
+          <Plus size={15} style={{ verticalAlign: -3, marginRight: 2 }} /> Добавить выбранных{selectedSlugs.length ? ` (${selectedSlugs.length})` : ''}
+        </button>
+        </>)}
+      </div>
+
+
       <div className="provider-card" style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
         <div style={{ minWidth: 220, flex: 1 }}>
           <div style={{ fontWeight: 650, marginBottom: 4 }}>Пресеты в один клик</div>
           <div className="small-muted" style={{ marginTop: 0 }}>Назначить все три модели одной кнопкой (промпты и температуру не трогаем).</div>
         </div>
-        <button className="btn" onClick={() => onApplyPreset?.('economy')}>💸 Эконом <span style={{ color: 'var(--text-dim)', fontSize: 11 }}>все на flash-lite</span></button>
-        <button className="btn" onClick={() => onApplyPreset?.('quality')}>💎 Качество <span style={{ color: 'var(--text-dim)', fontSize: 11 }}>Pro / Sonnet / DeepSeek</span></button>
-        <button className="btn" onClick={() => onApplyPreset?.('local')}>🏠 Полностью локально <span style={{ color: 'var(--text-dim)', fontSize: 11 }}>все на Ollama</span></button>
+        <button className="btn" onClick={() => onApplyPreset?.('economy')}><PiggyBank size={15} style={{ verticalAlign: -3, marginRight: 4 }} />Эконом <span style={{ color: 'var(--text-dim)', fontSize: 11 }}>все на flash-lite</span></button>
+        <button className="btn" onClick={() => onApplyPreset?.('quality')}><Gem size={15} style={{ verticalAlign: -3, marginRight: 4 }} />Качество <span style={{ color: 'var(--text-dim)', fontSize: 11 }}>Pro / Sonnet / DeepSeek</span></button>
+        <button className="btn" onClick={() => onApplyPreset?.('local')}><Home size={15} style={{ verticalAlign: -3, marginRight: 4 }} />Полностью локально <span style={{ color: 'var(--text-dim)', fontSize: 11 }}>все на Ollama</span></button>
       </div>
 
       <div className="provider-card">
-        <div style={{ fontWeight: 650, marginBottom: 4 }}>➕ Добавить агента</div>
+        <div style={{ fontWeight: 650, marginBottom: 4 }}><Plus size={16} style={{ verticalAlign: -3, marginRight: 6 }} />Добавить агента</div>
         <div className="small-muted" style={{ marginTop: 0, marginBottom: 12 }}>Новый агент встанет в конец цепочки конвейера и будет получать результат предыдущего этапа. Базовый тип задаёт стартовую роль (планировщик/код/ревью/исправление), дальше агент работает по своему промпту.</div>
         <div className="agent-grid">
           <div className="field">
@@ -200,47 +274,7 @@ export default function AgentsPage(props: {
           <textarea value={newPrompt} onChange={(e) => setNewPrompt(e.target.value)} rows={3} />
         </div>
         <button className="btn primary" onClick={submitNewAgent} disabled={!newLabel.trim() || !onAddAgent} style={{ marginTop: 10 }}>
-          ➕ Добавить агента в цепочку
-        </button>
-      </div>
-
-      <div className="provider-card">
-        <div style={{ fontWeight: 650, marginBottom: 4 }}>🤖 Магазин агентов — 24 специалиста</div>
-        <div className="small-muted" style={{ marginTop: 0, marginBottom: 12 }}>Отметь нужных агентов чекбоксами и нажми «Добавить выбранных» — они встанут в конец цепочки со своей моделью (активной в чате), промпт можно поправить в карточке ниже.</div>
-
-        <div style={{ border: '1px solid var(--border-soft)', borderRadius: 12, padding: 12, marginBottom: 14, background: 'rgba(255,255,255,0.03)' }}>
-          <div style={{ fontWeight: 650, marginBottom: 4 }}>✨ Навык: нейросеть подберёт агентов сама</div>
-          <div className="small-muted" style={{ marginTop: 0, marginBottom: 8 }}>Опиши задачу — модель посмотрит каталог и возьмёт себе нужных специалистов (до 5), они добавятся в цепочку автоматически.</div>
-          <textarea
-            value={autoTask}
-            onChange={(e) => setAutoTask(e.target.value)}
-            placeholder="Например: напиши сайт-визитку кофейни с меню и формой брони, проверь код и добавь тесты"
-            rows={2}
-          />
-          <button className="btn primary" onClick={() => void runAutoPick()} disabled={autoBusy || !autoTask.trim() || !onAutoPickForTask} style={{ marginTop: 10 }}>
-            {autoBusy ? '⏳ Нейросеть выбирает агентов…' : '✨ Подобрать агентов нейросетью'}
-          </button>
-          {autoResult && <div className="small-muted" style={{ marginTop: 8 }}>{autoResult}</div>}
-        </div>
-
-        {agentCategories().map((cat) => (
-          <div key={cat} style={{ marginBottom: 12 }}>
-            <div className="small-muted" style={{ fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', marginBottom: 6 }}>{cat}</div>
-            {AGENT_PRESETS.filter((p) => p.category === cat).map((p) => {
-              const added = isPresetAdded(p.slug);
-              return (
-                <label key={p.slug} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 8px', borderRadius: 9, cursor: added ? 'default' : 'pointer', opacity: added ? 0.75 : 1 }}>
-                  <input type="checkbox" checked={added || selectedSlugs.includes(p.slug)} disabled={added} onChange={() => togglePreset(p.slug)} />
-                  <span style={{ fontWeight: 650, whiteSpace: 'nowrap' }}>{p.label}</span>
-                  <span className="small-muted" style={{ marginTop: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.description}</span>
-                  {added && <span className="status-pill ok" style={{ marginLeft: 'auto' }}>Добавлен</span>}
-                </label>
-              );
-            })}
-          </div>
-        ))}
-        <button className="btn primary" onClick={addSelectedPresets} disabled={!selectedSlugs.length || !onAddAgents} style={{ marginTop: 4 }}>
-          ➕ Добавить выбранных{selectedSlugs.length ? ` (${selectedSlugs.length})` : ''}
+          <Plus size={15} style={{ verticalAlign: -3, marginRight: 2 }} /> Добавить агента в цепочку
         </button>
       </div>
 
@@ -259,7 +293,7 @@ export default function AgentsPage(props: {
           </div>
         </div>
         <button className="btn primary" onClick={onAutoPickAll} disabled={anyPicking}>
-          {picking['__all'] ? 'Подбираем...' : '🔎 Подобрать всем агентам'}
+          {picking['__all'] ? <><Loader2 size={15} className="lucide-spin" style={{ verticalAlign: -3, marginRight: 6 }} />Подбираем...</> : <><Search size={15} style={{ verticalAlign: -3, marginRight: 6 }} />Подобрать всем агентам</>}
         </button>
       </div>
 
@@ -288,7 +322,7 @@ export default function AgentsPage(props: {
                   title="Описание этапа"
                 />
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 8, flexWrap: 'wrap' }}>
-                  <span className={`status-pill ${pill.cls}`}>{pill.label}</span>
+                  <span className={`status-pill ${pill.cls}`}><StatusPillIcon cls={pill.cls} status={agent.modelStatus} />{pill.label}</span>
                   <span className="small-muted" style={{ marginTop: 0 }}>{provider.name} · {agent.model}</span>
                 </div>
                 {agent.modelStatusMessage && (
@@ -297,7 +331,7 @@ export default function AgentsPage(props: {
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 {agent.id && onDeleteAgent && (
-                  <button className="btn ghost" title="Удалить этого агента из цепочки" onClick={() => onDeleteAgent(key)}>🗑 Удалить</button>
+                  <button className="btn ghost" title="Удалить этого агента из цепочки" onClick={() => onDeleteAgent(key)}><Trash2 size={14} style={{ verticalAlign: -2, marginRight: 4 }} />Удалить</button>
                 )}
                 <label className="toggle" title="Включить этап">
                 <input type="checkbox" checked={agent.enabled} onChange={(e) => updateAgent(key, { enabled: e.target.checked })} />
@@ -339,7 +373,7 @@ export default function AgentsPage(props: {
 
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
               <button className="btn" onClick={() => onAutoPickAgent(key)} disabled={isPicking || anyPicking}>
-                {isPicking ? '⏳ Проверяем модели...' : '🔎 Подобрать доступную модель'}
+                {isPicking ? <><Loader2 size={15} className="lucide-spin" style={{ verticalAlign: -3, marginRight: 6 }} />Проверяем модели...</> : <><Search size={15} style={{ verticalAlign: -3, marginRight: 6 }} />Подобрать доступную модель</>}
               </button>
               {!hasKey && (
                 <span className="small-muted" style={{ marginTop: 0, color: '#e8c86a' }}>

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Smartphone } from 'lucide-react';
 import QRCode from 'qrcode';
 import { PhoneStatus } from '../types';
 
@@ -72,7 +73,7 @@ export default function PhonePage() {
   if (!hasDesktop) {
     return (
       <div className="panel-page">
-        <h2>📱 Телефон</h2>
+        <h2><Smartphone size={20} style={{ verticalAlign: -3, marginRight: 7 }} />Телефон</h2>
         <p className="panel-desc">Подключение телефона доступно в приложения Onix на компьютере.</p>
       </div>
     );
@@ -82,7 +83,7 @@ export default function PhonePage() {
 
   return (
     <div className="panel-page">
-      <h2>📱 Телефон</h2>
+      <h2><Smartphone size={20} style={{ verticalAlign: -3, marginRight: 7 }} />Телефон</h2>
       <p className="panel-desc">
         Компьютер — хозяин: здесь живут код подключения и список телефонов (сессии устройств, как в Telegram).
         На телефоне введи код пятью квадратиками или наведи камеру на QR — и чаты появятся на телефоне.

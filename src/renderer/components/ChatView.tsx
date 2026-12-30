@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { AlertTriangle, ArrowDown, ArrowUp, Ban, Bot, Brain, Calculator, Check, CheckCircle2, ChevronDown, KeyRound, Loader2, Mic, Paperclip, Puzzle, Scale, Search, SendHorizontal, Square, Star, ThumbsUp, X, XCircle } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { Attachment, ChatSession, PipelineKind, ReasoningEffort, TokenUsage } from '../types';
 import { MAX_ATTACHMENTS_PER_MESSAGE, filesToAttachments } from '../lib/attachments';
@@ -474,11 +475,11 @@ export default function ChatView(props: {
   }, []);
 
   // На пустом чате — только три подсказки (по просьбе пользователя).
-  const suggestions: { title: string; prompt: string; icon: string }[] = [
+  const suggestions: { title: string; prompt: string; icon: React.ReactNode }[] = [
     ...(pluginCommands || [])
       .filter((c) => c.id === 'beta-learning-pipeline' || c.id === 'beta-auto-plugins')
-      .map((c) => ({ title: c.title, prompt: c.prompt, icon: c.id === 'beta-learning-pipeline' ? '🧠' : '🧩' })),
-    { title: 'Калькулятор на C++', prompt: 'Напиши калькулятор на C++', icon: '🧮' },
+      .map((c) => ({ title: c.title, prompt: c.prompt, icon: c.id === 'beta-learning-pipeline' ? <Brain size={14} /> : <Puzzle size={14} /> })),
+    { title: 'Калькулятор на C++', prompt: 'Напиши калькулятор на C++', icon: <Calculator size={14} /> },
   ];
 
   // OpenCode-стиль slash-меню: «/запрос» в самом начале поля показывает команды плагинов (как /mcps в OpenCode).
@@ -521,7 +522,7 @@ export default function ChatView(props: {
           {side.usage && <div className="msg-model">{formatUsage(side.usage)}</div>}
         </div>
         <button className="btn compare-best" disabled={!side.text || side.loading} onClick={() => onPickBest?.(result.id, sideKey)}>
-          👍 Лучший ответ
+          <ThumbsUp size={14} style={{ verticalAlign: -2, marginRight: 5 }} />Лучший ответ
         </button>
       </div>
     );
@@ -531,7 +532,7 @@ export default function ChatView(props: {
       <div className="chat-topbar">
         <span className="chat-topbar-left">
           <button type="button" className={`chip compare-toggle ${hasCompare ? 'active' : ''}`} onClick={() => onToggleCompare?.(!hasCompare)} title="Сравнить две модели бок о бок">
-            ⚖ A/B сравнение
+            <Scale size={14} style={{ verticalAlign: -2, marginRight: 5 }} />A/B сравнение
           </button>
           {hasCompare && (
             <label className="compare-second-label">
@@ -551,7 +552,7 @@ export default function ChatView(props: {
         )}
         <span className="chat-topbar-right">
           <label className="compare-second-label" title="Напряжение нейросети: глубина рассуждения перед ответом (поддерживается не всеми моделями)">
-            🧠 Напряжение:
+            <Brain size={14} style={{ verticalAlign: -2, marginRight: 4 }} />Напряжение:
             <select
               className="model-select effort-select"
               value={normalizeReasoningEffort(props.reasoningEffort)}
@@ -563,10 +564,10 @@ export default function ChatView(props: {
             </select>
           </label>
           {chatModelStatusText && (
-            <span className={`status-pill ${chatModelStatusCls || ''}`} title={chatModelStatusMessage || ''}>{chatModelStatusText}</span>
+            <span className={`status-pill ${chatModelStatusCls || ''}`} title={chatModelStatusMessage || ''}>{chatModelStatusCls === 'ok' ? <CheckCircle2 size={13} style={{ verticalAlign: -2, marginRight: 4 }} /> : chatModelStatusCls === 'err' ? (chatModelStatusText.includes('ключ') || chatModelStatusText.includes('Ключ') ? <KeyRound size={13} style={{ verticalAlign: -2, marginRight: 4 }} /> : <XCircle size={13} style={{ verticalAlign: -2, marginRight: 4 }} />) : chatModelStatusCls === 'warn' ? (chatModelStatusText.startsWith('Проверка отменена') ? <Ban size={13} style={{ verticalAlign: -2, marginRight: 4 }} /> : <AlertTriangle size={13} style={{ verticalAlign: -2, marginRight: 4 }} />) : null}{chatModelStatusText}</span>
           )}
           <button className="btn ghost" style={{ padding: '5px 10px', fontSize: 12 }} disabled={chatAutoPicking} onClick={() => onAutoPickChatModel?.()} title="Проверить модели провайдера и выбрать доступную (как у агентов)">
-            {chatAutoPicking ? '⏳ Подбираем...' : '🔎 Подобрать модель'}
+            {chatAutoPicking ? <><Loader2 size={14} className="lucide-spin" style={{ verticalAlign: -2, marginRight: 5 }} />Подбираем...</> : <><Search size={14} style={{ verticalAlign: -2, marginRight: 5 }} />Подобрать модель</>}
           </button>
         </span>
       </div>
@@ -577,7 +578,7 @@ export default function ChatView(props: {
       {topbarSlot ? createPortal(topbarContent, topbarSlot) : topbarContent}
       {findOpen && (
         <div className="chat-find-bar">
-          <span>🔎</span>
+          <span><Search size={15} /></span>
           <input
             ref={findInputRef}
             value={findQuery}
@@ -589,9 +590,9 @@ export default function ChatView(props: {
             }}
           />
           <span className="small-muted">{findQuery ? (findCount ? `${findIndex + 1}/${findCount}` : '0/0') : ''}</span>
-          <button type="button" className="pane-btn" title="Предыдущее совпадение" onClick={() => gotoFindMatch(findIndex - 1)}>↑</button>
-          <button type="button" className="pane-btn" title="Следующее совпадение" onClick={() => gotoFindMatch(findIndex + 1)}>↓</button>
-          <button type="button" className="pane-btn" title="Закрыть (Esc)" onClick={closeFind}>✕</button>
+          <button type="button" className="pane-btn" title="Предыдущее совпадение" onClick={() => gotoFindMatch(findIndex - 1)}><ArrowUp size={13} /></button>
+          <button type="button" className="pane-btn" title="Следующее совпадение" onClick={() => gotoFindMatch(findIndex + 1)}><ArrowDown size={13} /></button>
+          <button type="button" className="pane-btn" title="Закрыть (Esc)" onClick={closeFind}><X size={13} /></button>
         </div>
       )}
       {chatAutoPicking && (
@@ -728,21 +729,21 @@ export default function ChatView(props: {
       </div>
 
       {showScrollDown && (
-        <button className="scroll-down-btn" onClick={scrollBottomNow} title="Вниз к последнему сообщению">↓ Вниз</button>
+        <button className="scroll-down-btn" onClick={scrollBottomNow} title="Вниз к последнему сообщению"><ArrowDown size={13} style={{ verticalAlign: -2, marginRight: 4 }} />Вниз</button>
       )}
       <div className="composer-wrap" style={{ flexDirection: 'row', alignItems: 'center' }}>
         {props.onModelChange && (
           <div className="model-picker-wrap">
             <button type="button" className="chip model-picker-btn" onClick={() => setPickerOpen((v) => !v)} title="Быстрый выбор модели: последние, избранное и все модели">
-              🤖 {currentModelLabel} ▾
+              <Bot size={14} style={{ verticalAlign: -2, marginRight: 5 }} />{currentModelLabel} <ChevronDown size={13} style={{ verticalAlign: -2 }} />
             </button>
             {pickerOpen && (
               <div className="model-picker-pop">
                 {(() => {
                   const byKey = new Map((modelOptions || []).map((o) => [o.key, o]));
                   const groups: { title: string; keys: string[] }[] = [
-                    { title: '⭐ Избранное', keys: favModels.filter((k) => byKey.has(k)) },
-                    { title: '🕐 Недавние', keys: recentModels.filter((k) => byKey.has(k)) },
+                    { title: 'Избранное', keys: favModels.filter((k) => byKey.has(k)) },
+                    { title: 'Недавние', keys: recentModels.filter((k) => byKey.has(k)) },
                     { title: 'Все модели', keys: (modelOptions || []).map((o) => o.key) },
                   ];
                   return groups.map((g) => g.keys.length ? (
@@ -753,7 +754,7 @@ export default function ChatView(props: {
                         return (
                           <div key={g.title + key} className={`model-picker-item ${key === props.currentModelKey ? 'active' : ''}`} onClick={() => pickModel(key)}>
                             <span>{o.label}</span>
-                            <button type="button" className={`model-picker-star ${favModels.includes(key) ? 'on' : ''}`} title="В избранное" onClick={(e) => { e.stopPropagation(); toggleFavModel(key); }}>★</button>
+                            <button type="button" className={`model-picker-star ${favModels.includes(key) ? 'on' : ''}`} title="В избранное" onClick={(e) => { e.stopPropagation(); toggleFavModel(key); }}><Star size={13} fill={favModels.includes(key) ? 'currentColor' : 'none'} /></button>
                           </div>
                         );
                       })}
@@ -772,7 +773,7 @@ export default function ChatView(props: {
               <span key={a.id} className="composer-att">
                 <img src={a.dataUrl} alt={a.name} title={`${a.name} — клик для увеличения`} onClick={() => setLightboxSrc(a.dataUrl)} />
                 <span className="composer-att-name">{a.name}</span>
-                <button type="button" title="Убрать" onClick={() => onAttachmentsChange?.((attachments || []).filter((x) => x.id !== a.id))}>✕</button>
+                <button type="button" title="Убрать" onClick={() => onAttachmentsChange?.((attachments || []).filter((x) => x.id !== a.id))}><X size={12} /></button>
               </span>
             ))}
           </div>
@@ -789,8 +790,8 @@ export default function ChatView(props: {
           )}
           <div className="composer-row">
             <input ref={fileRef} type="file" accept="image/*,.txt,.log,.md,.json,.yaml,.yml,.csv" multiple hidden onChange={(e) => { void addFiles(e.target.files); e.target.value = ''; }} />
-            <button type="button" className="send-btn ghost-btn" title="Прикрепить картинку" onClick={() => fileRef.current?.click()}>📎</button>
-            <button type="button" className={`send-btn ghost-btn ${listening ? 'listening' : ''}`} title={listening ? 'Остановить запись' : 'Голосовой ввод'} onClick={toggleVoice}>🎤</button>
+            <button type="button" className="send-btn ghost-btn" title="Прикрепить картинку" onClick={() => fileRef.current?.click()}><Paperclip size={16} /></button>
+            <button type="button" className={`send-btn ghost-btn ${listening ? 'listening' : ''}`} title={listening ? 'Остановить запись' : 'Голосовой ввод'} onClick={toggleVoice}><Mic size={16} /></button>
             <textarea
               ref={taRef}
               value={input}
@@ -802,7 +803,7 @@ export default function ChatView(props: {
             />
             <div className="composer-actions">
               {isGenerating ? (
-                <button type="button" className="send-btn stop" onClick={onStop} title="Остановить"><span className="send-icon">■</span></button>
+                <button type="button" className="send-btn stop" onClick={onStop} title="Остановить"><span className="send-icon"><Square size={13} /></span></button>
               ) : (
                 <>
                   {props.onRunPipeline && props.pipelineMode && props.pipelineMode !== 'chat' && (
@@ -828,21 +829,21 @@ export default function ChatView(props: {
                               onClick={() => { props.onPipelineModeChange?.(mode); setModeMenuOpen(false); }}
                             >
                               {mode === 'build' ? 'Build' : 'Plan'}
-                              {props.pipelineMode === mode && <span aria-hidden="true">✓</span>}
+                              {props.pipelineMode === mode && <span aria-hidden="true"><Check size={14} /></span>}
                             </button>
                           ))}
                         </div>
                       )}
                     </div>
                   )}
-                  <button type="button" className="send-btn" onClick={submitMessage} disabled={!input.trim() && !(attachments?.length)} title="Отправить"><span className="send-icon">➤</span></button>
+                  <button type="button" className="send-btn" onClick={submitMessage} disabled={!input.trim() && !(attachments?.length)} title="Отправить"><span className="send-icon"><SendHorizontal size={16} /></span></button>
                 </>
               )}
             </div>
           </div>
           {voiceError && (
             <div className="composer-hint focused">
-              <span className="voice-error-text">🎤 {voiceError}</span>
+              <span className="voice-error-text"><Mic size={13} style={{ verticalAlign: -2, marginRight: 4 }} />{voiceError}</span>
             </div>
           )}
         </div>

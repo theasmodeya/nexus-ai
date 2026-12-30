@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { AlertTriangle, ArrowDown, Ban, Calculator, Check, CheckCircle2, ClipboardCheck, CodeXml, Copy, FileCode2, FileText, Folder, FolderOpen, GitBranch, Hammer, Lightbulb, Loader2, MessageSquare, Paperclip, Play, Puzzle, Ruler, Save, ScanSearch, Search, Settings, SkipForward, Sparkles, Square, Timer, Wrench, X } from 'lucide-react';
 import type * as monacoTypes from 'monaco-editor';
 import editorWorker from 'monaco-editor/editor/editor.worker.js?worker';
 import jsonWorker from 'monaco-editor/language/json/json.worker.js?worker';
@@ -100,12 +101,12 @@ function MonacoCodeEditor(props: { value: string; language: string; theme?: stri
   return <div ref={hostRef} style={{ height: '100%', width: '100%' }} />;
 }
 function statusIcon(s: PipelineStageResult['status']) {
-  if (s === 'done') return '✅';
-  if (s === 'running') return '⏳';
-  if (s === 'error') return '⚠️';
-  if (s === 'skipped') return '⏭️';
-  if (s === 'cancelled') return '🛑';
-  return '•';
+  if (s === 'done') return <CheckCircle2 size={15} style={{ color: '#3ecf8e', verticalAlign: -3 }} />;
+  if (s === 'running') return <Loader2 size={15} className="lucide-spin" style={{ color: '#f2d98a', verticalAlign: -3 }} />;
+  if (s === 'error') return <AlertTriangle size={15} style={{ color: '#f2a0a0', verticalAlign: -3 }} />;
+  if (s === 'skipped') return <SkipForward size={15} style={{ color: 'var(--text-dim)', verticalAlign: -3 }} />;
+  if (s === 'cancelled') return <Ban size={15} style={{ color: '#f2a0a0', verticalAlign: -3 }} />;
+  return <span aria-hidden="true">•</span>;
 }
 
 function statusLabel(s: PipelineStageResult['status']) {
@@ -149,7 +150,7 @@ function StageCard({ stage, markdown, light }: { stage: PipelineStageResult; mar
                 const ok = await copyTextToClipboard(stage.output);
                 if (ok) { setCopied(true); setTimeout(() => setCopied(false), 1400); }
               }}>
-                {copied ? '✓ Скопировано' : '⧉ Копировать'}
+                {copied ? <><Check size={13} style={{ verticalAlign: -2, marginRight: 4 }} />Скопировано</> : <><Copy size={13} style={{ verticalAlign: -2, marginRight: 4 }} />Копировать</>}
               </button>
             </div>
           )}
@@ -198,7 +199,7 @@ function PipelineCard({ run, onImplementPlan, theme }: { run: PipelineRun; onImp
     <div className="pipeline-card">
       <div className="pipeline-card-head">
         <div>
-          <div className="pipeline-title">{isPlan ? '📐 План' : '🔨 Конвейер'}: {run.fileName}</div>
+          <div className="pipeline-title">{isPlan ? <><Ruler size={15} style={{ verticalAlign: -3, marginRight: 5 }} />План</> : <><Hammer size={15} style={{ verticalAlign: -3, marginRight: 5 }} />Конвейер</>}: {run.fileName}</div>
           <div className="pipeline-sub">Задача: {run.task}</div>
         </div>
         <div className={`pipeline-badge ${run.status}`}>
@@ -207,7 +208,7 @@ function PipelineCard({ run, onImplementPlan, theme }: { run: PipelineRun; onImp
       </div>
       <div className="pipeline-progress">
         <div className="pipeline-progress-bar"><span style={{ width: `${progressPct}%` }} /></div>
-        <span className="pipeline-progress-text">⏱ {elapsed} · этапов готово: {finishedCount}/{run.stages.length}</span>
+        <span className="pipeline-progress-text"><Timer size={13} style={{ verticalAlign: -2, marginRight: 4 }} />{elapsed} · этапов готово: {finishedCount}/{run.stages.length}</span>
       </div>
       <div className="pipeline-stages">
         {run.stages.map((s) => (
@@ -216,22 +217,22 @@ function PipelineCard({ run, onImplementPlan, theme }: { run: PipelineRun; onImp
       </div>
       {run.status === 'cancelled' && (
         <div className="pipeline-final-note cancelled-note">
-          🛑 <b>Конвейер остановлен пользователем.</b> Финальный файл не записан.
+          <Ban size={15} style={{ verticalAlign: -3, marginRight: 5 }} /><b>Конвейер остановлен пользователем.</b> Финальный файл не записан.
         </div>
       )}
       {run.status === 'done' && isPlan && (
         <div className="pipeline-final-note">
-          📐 <b>План готов и записан в <code>{run.fileName}</code>. Код не изменялся</b> (режим Plan).
+          <Ruler size={15} style={{ verticalAlign: -3, marginRight: 5 }} /><b>План готов и записан в <code>{run.fileName}</code>. Код не изменялся</b> (режим Plan).
           {onImplementPlan && (
             <button className="btn primary" style={{ marginLeft: 10, padding: '6px 14px', fontSize: 12 }} onClick={() => onImplementPlan(run)}>
-              ▶ Реализовать план
+              <Play size={13} style={{ verticalAlign: -2, marginRight: 4 }} />Реализовать план
             </button>
           )}
         </div>
       )}
       {run.status === 'done' && !isPlan && (
         <div className="pipeline-final-note">
-          💾 <b>Финальный код записан в файл <code>{run.fileName}</code></b> (взят результат этапа «Исправлятор»{run.stages.some(s=>s.role==='fixer' && s.status==='skipped') ? ', или последнего выполненного этапа' : ''}).
+          <Save size={15} style={{ verticalAlign: -3, marginRight: 5 }} /><b>Финальный код записан в файл <code>{run.fileName}</code></b> (взят результат этапа «Исправлятор»{run.stages.some(s=>s.role==='fixer' && s.status==='skipped') ? ', или последнего выполненного этапа' : ''}).
         </div>
       )}
     </div>
@@ -400,12 +401,12 @@ export default function AgentView(props: {
   }
 
   // На пустом экране агента — только три подсказки (по просьбе пользователя).
-  const samples: { title: string; prompt: string }[] = [
-    { title: '💡 Объясни код простыми словами', prompt: 'Объясни код простыми словами' },
-    { title: '🧮 Напиши калькулятор на C++', prompt: 'Напиши калькулятор на C++' },
+  const samples: { title: string; prompt: string; icon?: React.ReactNode }[] = [
+    { title: 'Объясни код простыми словами', prompt: 'Объясни код простыми словами', icon: <Lightbulb size={14} style={{ verticalAlign: -2, marginRight: 5 }} /> },
+    { title: 'Напиши калькулятор на C++', prompt: 'Напиши калькулятор на C++', icon: <Calculator size={14} style={{ verticalAlign: -2, marginRight: 5 }} /> },
     ...(pluginCommands || [])
       .filter((c) => c.id === 'beta-auto-plugins' || c.title.includes('Авто-плагины'))
-      .map((c) => ({ title: c.title, prompt: c.prompt })),
+      .map((c) => ({ title: c.title, prompt: c.prompt, icon: <Puzzle size={14} style={{ verticalAlign: -2, marginRight: 5 }} /> })),
   ];
 
   // @-упоминания файлов проекта в задаче: автодополнение по файлам открытой папки.
@@ -477,7 +478,7 @@ export default function AgentView(props: {
         <div className="agent-chat-messages" ref={feedRef} onScroll={handleFeedScroll}>
           {!session || session.messages.length === 0 ? (
             <div className="agent-empty">
-              <div className="agent-empty-title">{isChatMode ? 'Режим Chat 💬' : isPlan ? 'Режим Plan 📐' : 'Режим Build 🔨'}</div>
+              <div className="agent-empty-title">{isChatMode ? <><MessageSquare size={17} style={{ verticalAlign: -3, marginRight: 6 }} />Режим Chat</> : isPlan ? <><Ruler size={17} style={{ verticalAlign: -3, marginRight: 6 }} />Режим Plan</> : <><Hammer size={17} style={{ verticalAlign: -3, marginRight: 6 }} />Режим Build</>}</div>
               {isChatMode ? (
                 <div className="agent-empty-text">
                   Обычный разговор прямо в ленте агента: нейросеть отвечает текстом, конвейер не запускается и код не пишется — как в OpenCode. Нужен код — переключись в Build (Shift+Tab), нужен план — в Plan.
@@ -486,9 +487,9 @@ export default function AgentView(props: {
                 <div className="agent-empty-text">
                   Агент <b>ничего не меняет в коде</b> — только работает по цепочке из 3 нейросетей:
                   <ol>
-                    <li><b>🔍 Аналитик</b> — разбирает задачу, требования и риски</li>
-                    <li><b>📐 Архитектор плана</b> — составляет пошаговый план (файлы, функции, проверки)</li>
-                    <li><b>🧐 Проверяющий план</b> — исправляет пропуски и добавляет открытые вопросы</li>
+                    <li><Search size={14} style={{ verticalAlign: -2, marginRight: 4 }} /><b>Аналитик</b> — разбирает задачу, требования и риски</li>
+                    <li><Ruler size={14} style={{ verticalAlign: -2, marginRight: 4 }} /><b>Архитектор плана</b> — составляет пошаговый план (файлы, функции, проверки)</li>
+                    <li><ScanSearch size={14} style={{ verticalAlign: -2, marginRight: 4 }} /><b>Проверяющий план</b> — исправляет пропуски и добавляет открытые вопросы</li>
                   </ol>
                   Готовый план попадёт в файл <b>plan.md</b>. Код при этом не изменяется — для реализации потом переключись в Build.
                 </div>
@@ -505,7 +506,7 @@ export default function AgentView(props: {
               )}
               <div className="suggestion-chips" style={{ justifyContent: 'flex-start' }}>
                 {samples.map((s) => (
-                  <button key={s.title + s.prompt} className="chip" onClick={() => setAgentInput(s.prompt)}>{s.title}</button>
+                  <button key={s.title + s.prompt} className="chip" onClick={() => setAgentInput(s.prompt)}>{s.icon}{s.title}</button>
                 ))}
               </div>
             </div>
@@ -558,7 +559,7 @@ export default function AgentView(props: {
           <div ref={endRef} />
         </div>
         {showFeedDown && (
-          <button type="button" className="agent-scroll-down-btn" onClick={scrollFeedBottomNow} title="Вниз к последнему сообщению">↓ Вниз</button>
+          <button type="button" className="agent-scroll-down-btn" onClick={scrollFeedBottomNow} title="Вниз к последнему сообщению"><ArrowDown size={13} style={{ verticalAlign: -2, marginRight: 4 }} />Вниз</button>
         )}
 
         <div className={`agent-composer ${busy ? 'composer-generating' : ''}`}>
@@ -575,7 +576,7 @@ export default function AgentView(props: {
             <div className="mention-dropdown">
               {mentionCandidates.map((f) => (
                 <button key={f.path} className="mention-item" onMouseDown={(e) => { e.preventDefault(); pickMention(f.path); }}>
-                  📄 {f.path}
+                  <FileText size={13} style={{ verticalAlign: -2, marginRight: 5 }} />{f.path}
                 </button>
               ))}
             </div>
@@ -593,7 +594,7 @@ export default function AgentView(props: {
           )}
           <div className="agent-composer-row-top">
             <input ref={agentFileRef} type="file" accept="image/*,.txt,.log,.md,.json,.yaml,.yml,.csv" multiple hidden onChange={(e) => { void addAgentFiles(e.target.files); e.target.value = ''; }} />
-            <button className="btn ghost" style={{ padding: '6px 10px' }} title="Прикрепить картинку (или вставь Ctrl+V в поле задачи)" onClick={() => agentFileRef.current?.click()}>📎</button>
+            <button className="btn ghost" style={{ padding: '6px 10px' }} title="Прикрепить картинку (или вставь Ctrl+V в поле задачи)" onClick={() => agentFileRef.current?.click()}><Paperclip size={16} /></button>
             <textarea
               value={agentInput}
               onChange={(e) => setAgentInput(e.target.value)}
@@ -608,7 +609,7 @@ export default function AgentView(props: {
             <span className="composer-note">{isChatMode ? 'Chat: обычный разговор без конвейера и кода · Shift+Tab: Plan' : isPlan ? 'Plan: анализирует задачу, не изменяя код · Shift+Tab: Build' : 'Build: продолжает этот диалог и вносит изменения по задаче · Shift+Tab: Chat'}</span>
             {busy && onStopPipeline ? (
               <button className="btn stop-btn" onClick={onStopPipeline}>
-                ■ Остановить
+                <Square size={11} style={{ verticalAlign: -1, marginRight: 5 }} />Остановить
               </button>
             ) : (
               <div className="agent-composer-actions">
@@ -634,8 +635,8 @@ export default function AgentView(props: {
                           key={mode}
                           onClick={() => { onPipelineModeChange(mode); setModeMenuOpen(false); }}
                         >
-                          {mode === 'chat' ? '💬 Chat' : mode === 'build' ? 'Build' : 'Plan'}
-                          {pipelineMode === mode && <span aria-hidden="true">✓</span>}
+                          {mode === 'chat' ? <><MessageSquare size={14} style={{ verticalAlign: -2, marginRight: 6 }} />Chat</> : mode === 'build' ? <><Hammer size={14} style={{ verticalAlign: -2, marginRight: 6 }} />Build</> : <><Ruler size={14} style={{ verticalAlign: -2, marginRight: 6 }} />Plan</>}
+                          {pipelineMode === mode && <span aria-hidden="true"><Check size={14} /></span>}
                         </button>
                       ))}
                     </div>
@@ -666,7 +667,7 @@ export default function AgentView(props: {
     <span>ПРОЕКТ</span>
     <div className="pane-header-actions">
       <button className="pane-btn" title={projectRoot || 'Открыть папку проекта на диске'} onClick={() => onPickProject?.()}>
-        📂 {projectRoot ? projectRoot.split(/[\\/]/).filter(Boolean).pop() : 'Папка'}
+        <FolderOpen size={14} style={{ verticalAlign: -2, marginRight: 5 }} />{projectRoot ? projectRoot.split(/[\\/]/).filter(Boolean).pop() : 'Папка'}
       </button>
       <span className="pane-sub">{projectRoot ? 'открыта' : 'без папки'}</span>
     </div>
@@ -674,16 +675,16 @@ export default function AgentView(props: {
   <div className="file-tree">
     {projectRoot && (
       <div className="tree-group" style={{ marginBottom: 10 }}>
-        <div className="tree-folder" title={projectRoot}>📁 {projectRoot.split(/[\\/]/).filter(Boolean).pop()}</div>
+        <div className="tree-folder" title={projectRoot}><Folder size={14} style={{ verticalAlign: -2, marginRight: 5 }} />{projectRoot.split(/[\\/]/).filter(Boolean).pop()}</div>
         <div className="tree-files">
           {(projectFiles || []).map((f) =>
             f.isDir ? (
               <div key={f.path} className="tree-file" style={{ cursor: 'default', opacity: 0.75 }}>
-                <span className="file-icon">📁</span><span className="file-name">{f.path}</span>
+                <span className="file-icon"><Folder size={13} /></span><span className="file-name">{f.path}</span>
               </div>
             ) : (
               <button key={f.path} className={`tree-file ${f.path === selectedFileName ? 'active' : ''}`} onClick={() => onOpenProjectFile?.(f.path)}>
-                <span className="file-icon">{f.path.endsWith('.py') ? '🐍' : f.path.endsWith('.cs') ? '#️⃣' : f.path.endsWith('.md') ? '📐' : '⚙️'}</span>
+                <span className="file-icon"><FileCode2 size={13} /></span>
                 <span className="file-name">{f.path}</span>
               </button>
             )
@@ -695,7 +696,7 @@ export default function AgentView(props: {
     {projectRoot && (
       <div className="tree-group" style={{ marginTop: 6 }}>
         <div className="tree-folder">
-          🔎 Поиск по проекту
+          <Search size={14} style={{ verticalAlign: -2, marginRight: 5 }} />Поиск по проекту
         </div>
         <div style={{ display: 'flex', gap: 6, padding: '2px 8px 6px' }}>
           <input
@@ -712,7 +713,7 @@ export default function AgentView(props: {
         </div>
         {searchResults.map((r) => (
           <button key={r.path} className="tree-file" title={`${r.path}:${r.line}`} onClick={() => onOpenProjectFile?.(r.path)}>
-            <span className="file-icon">⌕</span>
+            <span className="file-icon"><Search size={12} /></span>
             <span className="file-name">{r.path}:{r.line} — {r.text}</span>
           </button>
         ))}
@@ -721,7 +722,7 @@ export default function AgentView(props: {
     {projectRoot && (
       <div className="tree-group" style={{ marginTop: 6 }}>
         <div className="tree-folder" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <span>⎇ Git</span>
+          <span><GitBranch size={13} style={{ verticalAlign: -2, marginRight: 4 }} />Git</span>
           <button className="pane-btn" title="Обновить статус" onClick={() => onRefreshGit?.()}>↻</button>
         </div>
         {!gitIsRepo ? (
@@ -738,7 +739,7 @@ export default function AgentView(props: {
             <div style={{ padding: '8px 8px 4px', display: 'flex', flexDirection: 'column', gap: 6 }}>
               <input className="input" placeholder="Сообщение коммита" value={gitDraft || ''} onChange={(e) => onGitDraftChange?.(e.target.value)} style={{ fontSize: 12, padding: '7px 9px' }} />
               <div style={{ display: 'flex', gap: 6 }}>
-                <button className="btn ghost" style={{ padding: '5px 10px', fontSize: 11 }} onClick={() => onGitGenerateMessage?.()}>✨ Сообщение от ИИ</button>
+                <button className="btn ghost" style={{ padding: '5px 10px', fontSize: 11 }} onClick={() => onGitGenerateMessage?.()}><Sparkles size={12} style={{ verticalAlign: -2, marginRight: 4 }} />Сообщение от ИИ</button>
                 <button className="btn primary" style={{ padding: '5px 12px', fontSize: 11 }} disabled={!(gitDraft || '').trim()} onClick={() => onGitCommit?.()}>Commit</button>
               </div>
             </div>
@@ -747,11 +748,11 @@ export default function AgentView(props: {
       </div>
     )}
     <div className="tree-group">
-      <div className="tree-folder">📁 onix-workspace</div>
+      <div className="tree-folder"><Folder size={14} style={{ verticalAlign: -2, marginRight: 5 }} />onix-workspace</div>
       <div className="tree-files">
         {openFiles.map((f) => (
           <button key={f.name} className={`tree-file ${f.name === selectedFileName ? 'active' : ''}`} onClick={() => setSelectedFileName(f.name)}>
-            <span className="file-icon">{f.name.endsWith('.md') ? '📐' : f.lang === 'python' ? '🐍' : f.lang === 'csharp' ? '#️⃣' : '⚙️'}</span>
+            <span className="file-icon"><FileCode2 size={13} /></span>
             <span className="file-name">{f.name}</span>
           </button>
         ))}
@@ -763,7 +764,7 @@ export default function AgentView(props: {
         : 'Файлы создаются виртуально внутри приложения. Финальный код записывается после этапа «Исправлятор».'}
     </div>
     <button className="btn ghost" style={{ margin: '10px 10px 0', width: 'calc(100% - 20px)' }} onClick={onOpenAgents}>
-      ⚙ Настроить агентов
+      <Settings size={14} style={{ verticalAlign: -2, marginRight: 5 }} />Настроить агентов
     </button>
   </div>
         </section>
@@ -779,18 +780,18 @@ export default function AgentView(props: {
           <div className="conveyor-feed">
             {runs.length === 0 ? (
               <div className="conveyor-empty">
-                <div className="conveyor-empty-title">{isPlan ? '📐 План: три нейросети ждут запуска' : '🔨 Конвейер: три нейросети ждут запуска'}</div>
+                <div className="conveyor-empty-title">{isPlan ? <><Ruler size={15} style={{ verticalAlign: -3, marginRight: 5 }} />План: три нейросети ждут запуска</> : <><Hammer size={15} style={{ verticalAlign: -3, marginRight: 5 }} />Конвейер: три нейросети ждут запуска</>}</div>
                 <div className="conveyor-stages">
                   {(isPlan
                     ? [
-                        { icon: '🔍', title: 'Аналитик', sub: 'разбирает задачу и риски' },
-                        { icon: '📐', title: 'Архитектор плана', sub: 'составляет пошаговый план' },
-                        { icon: '🧐', title: 'Проверяющий план', sub: 'исправляет пропуски' },
+                        { icon: <Search size={16} />, title: 'Аналитик', sub: 'разбирает задачу и риски' },
+                        { icon: <Ruler size={16} />, title: 'Архитектор плана', sub: 'составляет пошаговый план' },
+                        { icon: <ScanSearch size={16} />, title: 'Проверяющий план', sub: 'исправляет пропуски' },
                       ]
                     : [
-                        { icon: '🔍', title: 'Кодировщик', sub: 'пишет черновик кода' },
-                        { icon: '🔍', title: 'Проверяющий', sub: 'улучшает и проверяет' },
-                        { icon: '🔧', title: 'Исправляющий', sub: 'чинит ошибки' },
+                        { icon: <CodeXml size={16} />, title: 'Кодировщик', sub: 'пишет черновик кода' },
+                        { icon: <ClipboardCheck size={16} />, title: 'Проверяющий', sub: 'улучшает и проверяет' },
+                        { icon: <Wrench size={16} />, title: 'Исправляющий', sub: 'чинит ошибки' },
                       ]).map((s) => (
                     <div key={s.title} className="conveyor-stage-card">
                       <span className="conveyor-stage-icon">{s.icon}</span>
@@ -831,7 +832,7 @@ export default function AgentView(props: {
                     title={`Закрыть ${f.name}`}
                     onClick={(e) => { e.stopPropagation(); onCloseFile(f.name); }}
                   >
-                    ✕
+                    <X size={12} />
                   </span>
                 )}
               </button>
@@ -891,9 +892,9 @@ export default function AgentView(props: {
 
           <div className="run-panel">
             <div className="run-panel-head">
-              <span>▶ ЗАПУСК ФАЙЛА</span>
+              <span><Play size={12} style={{ verticalAlign: -1, marginRight: 4 }} />ЗАПУСК ФАЙЛА</span>
               <button className="btn primary" style={{ padding: '5px 12px', fontSize: 12 }} onClick={() => onRunFile?.(runInput)} disabled={!onRunFile}>
-                ▶ Запустить
+                <Play size={12} style={{ verticalAlign: -1, marginRight: 4 }} />Запустить
               </button>
             </div>
             <textarea

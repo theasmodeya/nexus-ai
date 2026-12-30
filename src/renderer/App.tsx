@@ -13,6 +13,7 @@ import {
   ProviderId,
   UpdateStateInfo,
 } from './types';
+import { Bot, ChevronsLeft, ChevronsRight, Download, Hammer, Keyboard, Menu, MessageSquare, Paperclip, Pin, Puzzle, RefreshCw, Save, Search, Settings, Smartphone, Sparkles, X } from 'lucide-react';
 import { getUpdateKind, isPrereleaseVersion, updateKindLabel } from './lib/version';
 import { getChangelog } from './lib/changelog';
 import { DEFAULT_SETTINGS, createSession, uid } from './lib/defaults';
@@ -558,7 +559,7 @@ export default function App() {
   const paletteItems: { id: string; label: string; hint: string; run: () => void }[] = [
     ...sessions.map((s) => ({
       id: 'session-' + s.id,
-      label: (s.mode === 'chat' ? '💬 ' : '🛠 ') + (s.title || 'Без названия'),
+      label: s.title || 'Без названия',
       hint: 'сессия',
       run: () => { setMode(s.mode); setActiveSessionId(s.id); setPage('main'); },
     })),
@@ -598,14 +599,14 @@ export default function App() {
   const chatModelStatusText = (() => {
     const t = settings.chatModelCheckedAt ? new Date(settings.chatModelCheckedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
     switch (settings.chatModelStatus) {
-      case 'checking': return '⏳ Проверяется...';
-      case 'ok': return `✅ Доступна${t ? ' · ' + t : ''}`;
-      case 'not_found': return `❌ Недоступна (404)${t ? ' · ' + t : ''}`;
-      case 'temp_unavailable': return `⚠️ Временно недоступна (429/503)${t ? ' · ' + t : ''}`;
-      case 'no_key': return '🔑 Нет API-ключа';
-      case 'auth': return '🔑 Ключ отклонён (401/403)';
-      case 'cancelled': return `🛑 Проверка отменена${t ? ' · ' + t : ''}`;
-      case 'error': return `⚠️ Ошибка проверки${t ? ' · ' + t : ''}`;
+      case 'checking': return 'Проверяется...';
+      case 'ok': return `Доступна${t ? ' · ' + t : ''}`;
+      case 'not_found': return `Недоступна (404)${t ? ' · ' + t : ''}`;
+      case 'temp_unavailable': return `Временно недоступна (429/503)${t ? ' · ' + t : ''}`;
+      case 'no_key': return 'Нет API-ключа';
+      case 'auth': return 'Ключ отклонён (401/403)';
+      case 'cancelled': return `Проверка отменена${t ? ' · ' + t : ''}`;
+      case 'error': return `Ошибка проверки${t ? ' · ' + t : ''}`;
       default: return '';
     }
   })();
@@ -670,7 +671,7 @@ export default function App() {
       onDrop={(e) => { e.preventDefault(); dragCounterRef.current = 0; setDragActive(false); void handleFilesDropped(e.dataTransfer.files); }}
     >
       <NewYearDecor />
-      {dragActive && <div className="drop-overlay">📎 Отпустите файлы, чтобы прикрепить их сюда</div>}
+      {dragActive && <div className="drop-overlay"><Paperclip size={18} style={{ verticalAlign: -4, marginRight: 6 }} />Отпустите файлы, чтобы прикрепить их сюда</div>}
       {showSplash && (
         <div className="splash-overlay">
           <AsciiEyeLoader />
@@ -688,30 +689,30 @@ export default function App() {
           </div>
           <div className="mode-switch">
             <button className={`mode-btn ${mode === 'agent' ? 'active' : ''}`} onClick={() => switchMode('agent')}>
-              <span className="dot" /> 🤖 Агент / Код
+              <span className="dot" /> <Bot size={15} style={{ verticalAlign: -3, marginRight: 4 }} />Агент / Код
             </button>
             <button className={`mode-btn ${mode === 'chat' ? 'active' : ''}`} onClick={() => switchMode('chat')}>
-              <span className="dot" /> 💬 Чат
+              <span className="dot" /> <MessageSquare size={15} style={{ verticalAlign: -3, marginRight: 4 }} />Чат
             </button>
           </div>
         </div>
         <div id="nexus-topbar-chat-slot" className="topbar-chat-slot" />
         <div className="topbar-right">
           <button className={`icon-btn ${zenMode ? 'active' : ''}`} title="Zen-режим: скрыть панели" onClick={() => setZenMode((v) => !v)} style={{ fontSize: 11, fontWeight: 800 }}>ZEN</button>
-          <button className={`icon-btn ${page === 'settings' ? 'active' : ''}`} title="Настройки" onClick={() => setPage(page === 'settings' ? 'main' : 'settings')}>⚙</button>
+          <button className={`icon-btn ${page === 'settings' ? 'active' : ''}`} title="Настройки" onClick={() => setPage(page === 'settings' ? 'main' : 'settings')}><Settings size={17} /></button>
         </div>
       </div>
 
       {page === 'main' && !zenMode && (
         <div className="top-sessions-bar">
           <button className="icon-btn top-sessions-icon" title={effectiveCollapsed ? 'Показать панель' : 'Скрыть панель'} onClick={() => { setSidebarCollapsed(v => !v); }}>
-            {effectiveCollapsed ? '»' : '☰'}
+            {effectiveCollapsed ? <ChevronsRight size={16} /> : <Menu size={16} />}
           </button>
-          <button className={`icon-btn top-sessions-icon ${sessionsSearchOpen ? 'active' : ''}`} title="Поиск по сессиям" onClick={() => setSessionsSearchOpen(v => !v)}>🔎</button>
+          <button className={`icon-btn top-sessions-icon ${sessionsSearchOpen ? 'active' : ''}`} title="Поиск по сессиям" onClick={() => setSessionsSearchOpen(v => !v)}><Search size={16} /></button>
           {sessionsSearchOpen && (
             <input
               className="input top-sessions-search"
-              placeholder="🔎 Поиск по сессиям…"
+              placeholder="Поиск по сессиям…"
               value={sessionSearch}
               autoFocus
               onChange={(e) => setSessionSearch(e.target.value)}
@@ -730,7 +731,7 @@ export default function App() {
                   title={`${s.title || 'Без названия'} — ${formatTime(s.updatedAt)} · ${s.messages.length} сообщ.${tokens > 0 ? ` · ~${tokens.toLocaleString('ru-RU')} ток.` : ''}`}
                   onClick={() => { setActiveSessionId(s.id); setPage('main'); }}
                 >
-                  <span className="top-session-tab-icon">{pinned ? '📌' : mode === 'chat' ? '💬' : '🛠'}</span>
+                  <span className="top-session-tab-icon">{pinned ? <Pin size={13} /> : mode === 'chat' ? <MessageSquare size={13} /> : <Hammer size={13} />}</span>
                   {editingSessionId === s.id ? (
                     <input
                       className="input top-session-rename"
@@ -753,8 +754,8 @@ export default function App() {
                       {s.title || 'Без названия'}
                     </span>
                   )}
-                  <button className="top-session-tab-pin" title={pinned ? 'Открепить' : 'Закрепить'} onClick={(e) => { e.stopPropagation(); togglePinSession(s.id); }}>📌</button>
-                  <button className="top-session-tab-close" title="Удалить" onClick={(e) => { e.stopPropagation(); deleteSession(s.id); }}>✕</button>
+                  <button className="top-session-tab-pin" title={pinned ? 'Открепить' : 'Закрепить'} onClick={(e) => { e.stopPropagation(); togglePinSession(s.id); }}><Pin size={12} /></button>
+                  <button className="top-session-tab-close" title="Удалить" onClick={(e) => { e.stopPropagation(); deleteSession(s.id); }}><X size={13} /></button>
                 </div>
               );
             })}
@@ -771,7 +772,7 @@ export default function App() {
           <div className="sidebar-header">
             <div style={{ display: 'flex', gap: 6, marginLeft: 'auto' }}>
               <button className="icon-btn sidebar-toggle" title={effectiveCollapsed ? 'Показать панель' : 'Скрыть панель'} onClick={() => { setZenMode(false); setSidebarCollapsed(v => !v); }}>
-                {effectiveCollapsed ? '»' : '«'}
+                {effectiveCollapsed ? <ChevronsRight size={16} /> : <ChevronsLeft size={16} />}
               </button>
             </div>
           </div>
@@ -789,34 +790,34 @@ export default function App() {
                     <span className="update-pill-progress" style={{ width: `${updateInfo.progress}%` }} />
                   )}
                   <span className="update-pill-label">
-                    <span className="update-pill-icon">⬇</span>
+                    <span className="update-pill-icon"><Download size={13} /></span>
                     <span className="update-pill-text">{updatePillText}</span>
                   </span>
                 </button>
                 )}
                 {phonePluginEnabled && (
                   <button className={`sidebar-link ${page === 'phone' ? 'active' : ''}`} onClick={() => setPage(page === 'phone' ? 'main' : 'phone')}>
-                    <span>📱</span> Телефон
+                    <span><Smartphone size={16} style={{ verticalAlign: -3 }} /></span> Телефон
                   </button>
                 )}
                 <button className={`sidebar-link ${page === 'agents' ? 'active' : ''}`} onClick={() => setPage(page === 'agents' ? 'main' : 'agents')}>
-                  <span>🤖</span> Агенты <span className="badge">3</span>
+                  <span><Bot size={16} style={{ verticalAlign: -3 }} /></span> Агенты <span className="badge">3</span>
                 </button>
                 <button className={`sidebar-link ${page === 'plugins' ? 'active' : ''}`} onClick={() => setPage(page === 'plugins' ? 'main' : 'plugins')}>
-                  <span>🧩</span> Плагины <span className="badge">{settings.plugins.filter(p => p.enabled).length}/{settings.plugins.length}</span>
+                  <span><Puzzle size={16} style={{ verticalAlign: -3 }} /></span> Плагины <span className="badge">{settings.plugins.filter(p => p.enabled).length}/{settings.plugins.length}</span>
                 </button>
                 <button className={`sidebar-link ${page === 'settings' ? 'active' : ''}`} onClick={() => setPage(page === 'settings' ? 'main' : 'settings')}>
-                  <span>⚙️</span> Настройки / API-ключи
+                  <span><Settings size={16} style={{ verticalAlign: -3 }} /></span> Настройки / API-ключи
                 </button>
                 <div className="sidebar-version">
                   <span title="Установленная версия">Onix v{appVersion}</span>
-                  <button className={`sidebar-version-check ${updateInfo?.status === 'checking' ? 'checking' : ''}`} title="Проверить обновления" disabled={updateInfo?.status === 'checking'} onClick={handleCheckUpdates}>↻</button>
+                  <button className={`sidebar-version-check ${updateInfo?.status === 'checking' ? 'checking' : ''}`} title="Проверить обновления" disabled={updateInfo?.status === 'checking'} onClick={handleCheckUpdates}><RefreshCw size={13} /></button>
                 </div>
                 {updateInfo && (updateInfo.status === 'not-available' || updateInfo.status === 'error') && (
                   <div className="sidebar-update-status" title={updateInfo.message || ''}>
                     {updateInfo.status === 'not-available'
                       ? `✓ Актуальная версия${lastUpdateCheckAt ? ` · проверено в ${new Date(lastUpdateCheckAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}`
-                      : `⚠ Ошибка проверки${lastUpdateCheckAt ? ` · ${new Date(lastUpdateCheckAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''} — нажми пилюлю выше или ↻ ещё раз`}
+                      : `Ошибка проверки${lastUpdateCheckAt ? ` · ${new Date(lastUpdateCheckAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''} — нажми пилюлю выше или кнопку обновления ещё раз`}
                   </div>
                 )}
               </div>
@@ -826,16 +827,16 @@ export default function App() {
             <div className="sidebar-collapsed-actions">
               {showUpdatePill && (
                 <button className="update-pill collapsed-pill" title={updatePillText} onClick={handleUpdatePillClick}>
-                  <span className="update-pill-label"><span className="update-pill-icon">⬇</span></span>
+                  <span className="update-pill-label"><span className="update-pill-icon"><Download size={13} /></span></span>
                 </button>
               )}
               <button className="icon-btn" title="Новый" onClick={newSession}>+</button>
               {phonePluginEnabled && (
-                <button className={`icon-btn ${page === 'phone' ? 'active' : ''}`} title="Телефон" onClick={() => setPage(page === 'phone' ? 'main' : 'phone')}>📱</button>
+                <button className={`icon-btn ${page === 'phone' ? 'active' : ''}`} title="Телефон" onClick={() => setPage(page === 'phone' ? 'main' : 'phone')}><Smartphone size={17} /></button>
               )}
-              <button className={`icon-btn ${page === 'agents' ? 'active' : ''}`} title="Агенты" onClick={() => setPage(page === 'agents' ? 'main' : 'agents')}>🤖</button>
-              <button className={`icon-btn ${page === 'plugins' ? 'active' : ''}`} title="Плагины" onClick={() => setPage(page === 'plugins' ? 'main' : 'plugins')}>🧩</button>
-              <button className={`icon-btn ${page === 'settings' ? 'active' : ''}`} title="Настройки" onClick={() => setPage(page === 'settings' ? 'main' : 'settings')}>⚙️</button>
+              <button className={`icon-btn ${page === 'agents' ? 'active' : ''}`} title="Агенты" onClick={() => setPage(page === 'agents' ? 'main' : 'agents')}><Bot size={17} /></button>
+              <button className={`icon-btn ${page === 'plugins' ? 'active' : ''}`} title="Плагины" onClick={() => setPage(page === 'plugins' ? 'main' : 'plugins')}><Puzzle size={17} /></button>
+              <button className={`icon-btn ${page === 'settings' ? 'active' : ''}`} title="Настройки" onClick={() => setPage(page === 'settings' ? 'main' : 'settings')}><Settings size={17} /></button>
             </div>
           )}
         </aside>
@@ -1076,7 +1077,7 @@ export default function App() {
       {shortcutsOpen && (
         <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) setShortcutsOpen(false); }}>
           <div className="modal-card">
-            <div className="modal-title">⌨️ Горячие клавиши</div>
+            <div className="modal-title"><Keyboard size={17} style={{ verticalAlign: -3, marginRight: 6 }} />Горячие клавиши</div>
             <div className="shortcuts-list">
               <div><kbd>Ctrl+K</kbd> — командная палитра (сессии, модели, действия)</div>
               <div><kbd>Shift+Tab</kbd> — цикл Chat → Plan → Build (в агенте)</div>
@@ -1096,7 +1097,7 @@ export default function App() {
       {pendingDiskWrite && (
         <div className="modal-overlay" role="dialog" aria-modal="true" aria-label="Запись файла в проект">
           <div className="modal-card">
-            <div className="modal-title">💾 Записать результат в проект на диске?</div>
+            <div className="modal-title"><Save size={17} style={{ verticalAlign: -3, marginRight: 6 }} />Записать результат в проект на диске?</div>
             <div className="modal-text">
               {projectRoot ? (
                 <>
@@ -1159,7 +1160,7 @@ export default function App() {
       {whatsNewOpen && getChangelog(appVersion) && (
         <div className="modal-overlay" role="dialog" aria-modal="true" aria-label="Что нового" onClick={(e) => { if (e.target === e.currentTarget) closeWhatsNew(); }}>
           <div className="modal-card">
-            <div className="modal-title">✨ Что нового в v{getChangelog(appVersion)!.version}</div>
+            <div className="modal-title"><Sparkles size={17} style={{ verticalAlign: -3, marginRight: 6 }} />Что нового в v{getChangelog(appVersion)!.version}</div>
             <div className="modal-text" style={{ marginBottom: 8 }}>{getChangelog(appVersion)!.title}</div>
             <ul className="whatsnew-list">
               {getChangelog(appVersion)!.items.map((item) => (

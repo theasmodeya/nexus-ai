@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { Eye, Globe, Minus, Plug, Plus, Puzzle, Sparkles, Trash2 } from 'lucide-react';
 import { AppSettings, ChatSession, ProviderConfig, ProviderId } from '../types';
 
 export default function SettingsPage(props: {
@@ -125,7 +126,7 @@ export default function SettingsPage(props: {
                 <input
                   className="input"
                   style={{ marginTop: 8, padding: '7px 10px', fontSize: 12 }}
-                  placeholder="🔎 Найти модель в списке…"
+                  placeholder="Найти модель в списке…"
                   value={modelFilters[p.id] || ''}
                   onChange={(e) => setModelFilters((prev) => ({ ...prev, [p.id]: e.target.value }))}
                 />
@@ -209,7 +210,7 @@ export default function SettingsPage(props: {
               <span className="toggle-slider" />
             </label>
             <div style={{ flex: 1, minWidth: 220 }}>
-              <div style={{ fontWeight: 650 }}>{s.transport === 'http' ? '🌐' : '🔌'} {s.name}</div>
+              <div style={{ fontWeight: 650 }}>{s.transport === 'http' ? <Globe size={15} style={{ verticalAlign: -2, marginRight: 5 }} /> : <Plug size={15} style={{ verticalAlign: -2, marginRight: 5 }} />}{s.name}</div>
               <div className="small-muted" style={{ marginTop: 2 }}>
                 {s.transport === 'http' ? `HTTP · ${s.url || ''}` : `stdio · ${s.command || ''} ${(s.args || []).join(' ')}`.trim()}
               </div>
@@ -225,7 +226,7 @@ export default function SettingsPage(props: {
               onAppearanceChange?.({ mcpServers: [...(settings.mcpServers || []), { id, name: 'Новый коннектор', enabled: false, transport: 'stdio', command: 'npx', args: ['-y', '@modelcontextprotocol/server-filesystem', '.'] }] });
             }}
           >
-            ➕ Добавить stdio-коннектор
+            <Plus size={15} style={{ verticalAlign: -2, marginRight: 4 }} />Добавить stdio-коннектор
           </button>
           <button
             className="btn"
@@ -234,7 +235,7 @@ export default function SettingsPage(props: {
               onAppearanceChange?.({ mcpServers: [...(settings.mcpServers || []), { id, name: 'Новый HTTP-коннектор', enabled: false, transport: 'http', url: 'http://localhost:8000/mcp' }] });
             }}
           >
-            ➕ Добавить HTTP-коннектор
+            <Plus size={15} style={{ verticalAlign: -2, marginRight: 4 }} />Добавить HTTP-коннектор
           </button>
         </div>
       </div>
@@ -250,7 +251,7 @@ export default function SettingsPage(props: {
                 <span className="toggle-slider" />
               </label>
               <div style={{ flex: 1, minWidth: 200 }}>
-                <div style={{ fontWeight: 650 }}>🧩 {sk.name} <span className="small-muted" style={{ fontWeight: 400 }}>/скилл</span></div>
+                <div style={{ fontWeight: 650 }}><Puzzle size={15} style={{ verticalAlign: -2, marginRight: 5 }} />{sk.name} <span className="small-muted" style={{ fontWeight: 400 }}>/скилл</span></div>
                 <div className="small-muted" style={{ marginTop: 2 }}>{sk.description}</div>
               </div>
               <span className="status-pill">{sk.steps.length} шаг.</span>
@@ -259,7 +260,7 @@ export default function SettingsPage(props: {
                 title="Удалить скилл"
                 onClick={() => onAppearanceChange?.({ skills: (settings.skills || []).filter((x) => x.id !== sk.id) })}
               >
-                🗑
+                <Trash2 size={15} />
               </button>
             </div>
             <ol style={{ margin: '10px 0 0 18px', paddingLeft: 6, lineHeight: 1.7, color: '#cfd6e5' }}>
@@ -279,14 +280,14 @@ export default function SettingsPage(props: {
                 className="btn ghost"
                 onClick={() => onAppearanceChange?.({ skills: (settings.skills || []).map((x) => (x.id === sk.id ? { ...x, steps: [...x.steps, 'Новый шаг'] } : x)) })}
               >
-                ➕ Шаг
+                <Plus size={14} style={{ verticalAlign: -2, marginRight: 4 }} />Шаг
               </button>
               <button
                 className="btn ghost"
                 onClick={() => onAppearanceChange?.({ skills: (settings.skills || []).map((x) => (x.id === sk.id ? { ...x, steps: x.steps.slice(0, -1) } : x)) })}
                 disabled={sk.steps.length <= 1}
               >
-                ✕ Шаг
+                <Minus size={14} style={{ verticalAlign: -2, marginRight: 4 }} />Шаг
               </button>
             </div>
           </div>
@@ -299,7 +300,7 @@ export default function SettingsPage(props: {
           }}
           style={{ marginTop: 10 }}
         >
-          ➕ Добавить скилл
+          <Plus size={15} style={{ verticalAlign: -2, marginRight: 4 }} />Добавить скилл
         </button>
       </div>
 
@@ -316,8 +317,8 @@ export default function SettingsPage(props: {
             value={settings.theme || 'dark'}
             onChange={(e) => onThemeChange?.(e.target.value === 'light' ? 'light' : 'dark')}
           >
-            <option value="dark">🌙 Тёмная</option>
-            <option value="light">☀️ Светлая</option>
+            <option value="dark">Тёмная</option>
+            <option value="light">Светлая</option>
           </select>
         </div>
         <div className="provider-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -354,7 +355,7 @@ export default function SettingsPage(props: {
             </label>
           </div>
           <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'center' }}>
-            <span style={{ fontWeight: 650 }}>👁 Глаз читает сообщение:</span>
+            <span style={{ fontWeight: 650 }}><Eye size={15} style={{ verticalAlign: -2, marginRight: 5 }} />Глаз читает сообщение:</span>
             <label style={{ display: 'inline-flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
               короткое
               <input type="number" min={0.3} max={10} step={0.1} className="input" style={{ width: 84 }} value={numVal('eyeShort', settings.eyeReadingShortSec ?? 1.0)} onChange={(e) => numSetDraft('eyeShort', e.target.value)} onBlur={(e) => numCommit('eyeShort', e.target.value, 0.3, 10, (v) => onAppearanceChange?.({ eyeReadingShortSec: v }))} />
@@ -434,7 +435,7 @@ export default function SettingsPage(props: {
             <div className="small-muted" style={{ marginTop: 4 }}>Окно «Что нового» показывается один раз при первом запуске новой версии.</div>
           </div>
           {onShowWhatsNew && (
-            <button className="btn" onClick={onShowWhatsNew}>✨ Что нового</button>
+            <button className="btn" onClick={onShowWhatsNew}><Sparkles size={14} style={{ verticalAlign: -2, marginRight: 4 }} />Что нового</button>
           )}
         </div>
       </div>

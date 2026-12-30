@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { Check, Compass, Dices, Download, Loader2, Package, RefreshCw, Search, X } from 'lucide-react';
 import { DiscoveredPlugin, PluginDef } from '../types';
 import { manifestToPluginDef } from '../lib/plugins';
 import {
@@ -308,10 +309,10 @@ export default function PluginsPage(props: {
 
       <div className="plugins-tabs" role="tablist" aria-label="Разделы плагинов">
         <button className={`chip ${tab === 'installed' ? 'active' : ''}`} onClick={() => setTab('installed')} role="tab" aria-selected={tab === 'installed'}>
-          📦 Установленные
+          <Package size={14} style={{ verticalAlign: -2, marginRight: 5 }} />Установленные
         </button>
         <button className={`chip ${tab === 'catalog' ? 'active' : ''}`} onClick={() => setTab('catalog')} role="tab" aria-selected={tab === 'catalog'}>
-          🧭 Каталог
+          <Compass size={14} style={{ verticalAlign: -2, marginRight: 5 }} />Каталог
         </button>
       </div>
 
@@ -329,7 +330,7 @@ export default function PluginsPage(props: {
                 <input
                   className="input"
                   style={{ flex: '1 1 240px', minWidth: 200 }}
-                  placeholder="🔎 Поиск по каталогу: ревью, кратко, handoff…"
+                  placeholder="Поиск по каталогу: ревью, кратко, handoff…"
                   value={catalogQuery}
                   onChange={(e) => setCatalogQuery(e.target.value)}
                 />
@@ -350,7 +351,7 @@ export default function PluginsPage(props: {
                   onKeyDown={(e) => { if (e.key === 'Enter') void loadRemoteCatalogIndex(); }}
                 />
                 <button className="btn ghost" style={{ padding: '6px 12px', fontSize: 12 }} disabled={!indexUrl.trim() || catalogLoading || !hasDesktop} onClick={() => void loadRemoteCatalogIndex()} title="Скачать индекс каталога по ссылке; записи перекрывают встроенные с тем же id">
-                  {catalogLoading ? '⏳ Загружаем…' : '↻ Загрузить индекс'}
+                  {catalogLoading ? <><Loader2 size={13} className="lucide-spin" style={{ verticalAlign: -2, marginRight: 4 }} />Загружаем…</> : <><RefreshCw size={13} style={{ verticalAlign: -2, marginRight: 4 }} />Загрузить индекс</>}
                 </button>
                 {remoteCatalog.length > 0 && (
                   <>
@@ -369,7 +370,7 @@ export default function PluginsPage(props: {
                         setMessage({ ok: true, text: 'Внешний индекс каталога сброшен — снова видны только встроенные записи.' });
                       }}
                     >
-                      ✕ Сбросить индекс
+                      <X size={13} style={{ verticalAlign: -2, marginRight: 4 }} />Сбросить индекс
                     </button>
                   </>
                 )}
@@ -405,7 +406,7 @@ export default function PluginsPage(props: {
                       <div className="plugin-info">
                         <div className="plugin-name">
                           {entry.name}
-                          {entry.fun && <span className="plugin-tag" title="Прикольное">🎲 фан</span>}
+                          {entry.fun && <span className="plugin-tag" title="Прикольное"><Dices size={11} style={{ verticalAlign: -1, marginRight: 3 }} />фан</span>}
                         </div>
                         <div className="plugin-desc">{entry.description}</div>
                         <div className="plugin-name" style={{ marginTop: 6, flexWrap: 'wrap' }}>
@@ -416,7 +417,7 @@ export default function PluginsPage(props: {
                             <span className="plugin-tag" key={t}>#{t}</span>
                           ))}
                           {entry.ideaFrom && <span className="plugin-tag" title="Идея взята из OpenCode-плагина">идея: {entry.ideaFrom}</span>}
-                          {installed && <span className="plugin-tag" style={{ color: '#7ee2b2' }}>установлен ✓</span>}
+                          {installed && <span className="plugin-tag" style={{ color: '#7ee2b2' }}><Check size={11} style={{ verticalAlign: -1, marginRight: 3 }} />установлен</span>}
                           {!installable && !installed && <span className="plugin-tag" style={{ color: '#e8c86a' }}>нужна адаптация</span>}
                         </div>
                       </div>
@@ -424,14 +425,14 @@ export default function PluginsPage(props: {
                         {installed ? (
                           updateAvailable ? (
                             <button className="btn primary" style={{ padding: '6px 12px', fontSize: 12 }} disabled={!hasDesktop || busied} onClick={() => void installCatalogEntry(entry, true)} title={`Обновить с v${installedPlugin?.version} до v${entry.version}`}>
-                              {busied ? '⏳ Обновляем…' : `Обновить до v${entry.version}`}
+                              {busied ? <><Loader2 size={13} className="lucide-spin" style={{ verticalAlign: -2, marginRight: 4 }} />Обновляем…</> : `Обновить до v${entry.version}`}
                             </button>
                           ) : (
                             <span className="small-muted" style={{ marginTop: 0 }}>уже в Onix</span>
                           )
                         ) : installable ? (
                           <button className="btn primary" style={{ padding: '6px 12px', fontSize: 12 }} disabled={!hasDesktop || busied} onClick={() => void installCatalogEntry(entry)} title={entry.bundledExample ? 'Установить встроенный пак из приложения' : 'Скачать plugin.json по HTTPS и установить'}>
-                            {busied ? '⏳ Устанавливаем…' : '⬇ Установить'}
+                            {busied ? <><Loader2 size={13} className="lucide-spin" style={{ verticalAlign: -2, marginRight: 4 }} />Устанавливаем…</> : <><Download size={13} style={{ verticalAlign: -2, marginRight: 4 }} />Установить</>}
                           </button>
                         ) : (
                           <button className="btn ghost" style={{ padding: '6px 12px', fontSize: 12 }} disabled title="Это плагин OpenCode на JS — напрямую не ставится, его идею можно адаптировать под plugin.json">
@@ -460,7 +461,7 @@ export default function PluginsPage(props: {
         <div className="provider-card">
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
             <button className="btn primary" onClick={() => runDiscover()} disabled={!hasDesktop || busy === 'discover'}>
-              {busy === 'discover' ? 'Ищем на компьютере...' : '🔎 Найти плагины на компьютере'}
+              {busy === 'discover' ? 'Ищем на компьютере...' : <><Search size={14} style={{ verticalAlign: -2, marginRight: 5 }} />Найти плагины на компьютере</>}
             </button>
             <button className="btn" onClick={runBrowse} disabled={!hasDesktop || busy === 'browse'}>
               {busy === 'browse' ? 'Выбираем...' : 'Обзор папки…'}
