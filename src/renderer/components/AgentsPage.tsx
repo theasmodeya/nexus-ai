@@ -3,6 +3,8 @@ import { AlertTriangle, Ban, CheckCircle2, ChevronDown, Gem, Home, KeyRound, Loa
 import { AgentProfile, AppSettings } from '../types';
 import { providerHasKey } from '../lib/providers';
 import { AGENT_PRESETS, agentCategories, presetToAgent } from '../lib/agentPresets';
+import AnimatedContent from './reactbits/AnimatedContent';
+import BlurText from './reactbits/BlurText';
 
 function statusPill(agent: AgentProfile): { cls: string; label: string } {
   const time = agent.modelCheckedAt ? new Date(agent.modelCheckedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
@@ -160,11 +162,12 @@ export default function AgentsPage(props: {
 
   return (
     <div className="panel-page">
-      <h2>Агенты конвейера</h2>
+      <h2><BlurText text="Агенты конвейера" delay={70} /></h2>
       <p className="panel-desc">
         Агенты работают по цепочке в порядке списка: результат каждого этапа передаётся следующему. В файл записывается только финальный результат последнего этапа. Можно добавлять своих агентов (они появятся в конце цепочки) — для каждого выбираются своя модель, температура и системная инструкция.
       </p>
 
+      <AnimatedContent distance={24}>
       <div className="provider-card">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <Store size={19} />
@@ -219,7 +222,7 @@ export default function AgentsPage(props: {
         </button>
         </>)}
       </div>
-
+      </AnimatedContent>
 
       <div className="provider-card" style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
         <div style={{ minWidth: 220, flex: 1 }}>

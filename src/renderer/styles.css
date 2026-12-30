@@ -1151,6 +1151,30 @@ button { cursor: pointer; }
 .palette-item.active { background: var(--bg-hover); box-shadow: inset 2px 0 0 var(--accent, #5b8cff); }
 @keyframes spinOnce { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 .lucide-spin { animation: spinOnce 0.9s linear infinite; }
+
+/* Анимации в стиле React Bits */
+@keyframes rbSplitChar {
+  from { opacity: 0; transform: translateY(16px) rotate(4deg) scale(0.92); filter: blur(6px); }
+  to { opacity: 1; transform: translateY(0) rotate(0deg) scale(1); filter: blur(0); }
+}
+.rb-split-char { display: inline-block; animation: rbSplitChar 0.65s cubic-bezier(0.22, 1, 0.36, 1) both; will-change: transform, opacity, filter; }
+@keyframes rbBlurIn {
+  from { opacity: 0; transform: translateY(10px); filter: blur(8px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+.rb-blur-segment { display: inline-block; animation: rbBlurIn 0.8s cubic-bezier(0.22, 1, 0.36, 1) both; will-change: transform, opacity, filter; }
+@keyframes rbShine { to { background-position: -200% center; } }
+.rb-shiny-text {
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: rbShine 3s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rb-split-char, .rb-blur-segment { animation: none; }
+  .rb-shiny-text { animation: none; color: inherit; }
+}
 .sidebar-version-check.checking { animation: spinOnce 0.9s linear infinite; opacity: 0.7; }
 .plugins-tabs { display: flex; gap: 8px; margin: 4px 0 14px; flex-wrap: wrap; }
 .catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; margin-bottom: 10px; }

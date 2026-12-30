@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import BlurText from './reactbits/BlurText';
 import { AlertTriangle, ArrowDown, Ban, Calculator, Check, CheckCircle2, ClipboardCheck, CodeXml, Copy, FileCode2, FileText, Folder, FolderOpen, GitBranch, Hammer, Lightbulb, Loader2, MessageSquare, Paperclip, Play, Puzzle, Ruler, Save, ScanSearch, Search, Settings, SkipForward, Sparkles, Square, Timer, Wrench, X } from 'lucide-react';
 import type * as monacoTypes from 'monaco-editor';
 import editorWorker from 'monaco-editor/editor/editor.worker.js?worker';
@@ -478,7 +479,7 @@ export default function AgentView(props: {
         <div className="agent-chat-messages" ref={feedRef} onScroll={handleFeedScroll}>
           {!session || session.messages.length === 0 ? (
             <div className="agent-empty">
-              <div className="agent-empty-title">{isChatMode ? <><MessageSquare size={17} style={{ verticalAlign: -3, marginRight: 6 }} />Режим Chat</> : isPlan ? <><Ruler size={17} style={{ verticalAlign: -3, marginRight: 6 }} />Режим Plan</> : <><Hammer size={17} style={{ verticalAlign: -3, marginRight: 6 }} />Режим Build</>}</div>
+              <div className="agent-empty-title">{isChatMode ? <><MessageSquare size={17} style={{ verticalAlign: -3, marginRight: 6 }} /><BlurText text="Режим Chat" delay={70} /></> : isPlan ? <><Ruler size={17} style={{ verticalAlign: -3, marginRight: 6 }} /><BlurText text="Режим Plan" delay={70} /></> : <><Hammer size={17} style={{ verticalAlign: -3, marginRight: 6 }} /><BlurText text="Режим Build" delay={70} /></>}</div>
               {isChatMode ? (
                 <div className="agent-empty-text">
                   Обычный разговор прямо в ленте агента: нейросеть отвечает текстом, конвейер не запускается и код не пишется — как в OpenCode. Нужен код — переключись в Build (Shift+Tab), нужен план — в Plan.

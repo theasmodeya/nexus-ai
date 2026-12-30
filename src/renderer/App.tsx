@@ -25,6 +25,10 @@ import useProjectHandlers from './lib/useProjectHandlers';
 import useSettingsHandlers from './lib/useSettingsHandlers';
 import useChatHandlers from './lib/useChatHandlers';
 import usePipelineHandlers from './lib/usePipelineHandlers';
+import BlurText from './components/reactbits/BlurText';
+import ClickSpark from './components/reactbits/ClickSpark';
+import ShinyText from './components/reactbits/ShinyText';
+import SplitText from './components/reactbits/SplitText';
 import ChatView from './components/ChatView';
 import AgentView from './components/AgentView';
 // Вспомогательные страницы — ленивые чанки: не грузятся при старте чата.
@@ -671,12 +675,13 @@ export default function App() {
       onDrop={(e) => { e.preventDefault(); dragCounterRef.current = 0; setDragActive(false); void handleFilesDropped(e.dataTransfer.files); }}
     >
       <NewYearDecor />
+      <ClickSpark />
       {dragActive && <div className="drop-overlay"><Paperclip size={18} style={{ verticalAlign: -4, marginRight: 6 }} />Отпустите файлы, чтобы прикрепить их сюда</div>}
       {showSplash && (
         <div className="splash-overlay">
           <AsciiEyeLoader />
-          <div className="splash-title">Onix</div>
-          <div className="splash-subtitle">Загрузка…</div>
+          <div className="splash-title"><SplitText text="Onix" delay={70} duration={700} /></div>
+          <div className="splash-subtitle"><ShinyText text="Загрузка…" speed={2.4} /></div>
           <div className="splash-bar"><span /></div>
           <div className="splash-version">v{appVersion}</div>
         </div>
@@ -1160,7 +1165,7 @@ export default function App() {
       {whatsNewOpen && getChangelog(appVersion) && (
         <div className="modal-overlay" role="dialog" aria-modal="true" aria-label="Что нового" onClick={(e) => { if (e.target === e.currentTarget) closeWhatsNew(); }}>
           <div className="modal-card">
-            <div className="modal-title"><Sparkles size={17} style={{ verticalAlign: -3, marginRight: 6 }} />Что нового в v{getChangelog(appVersion)!.version}</div>
+            <div className="modal-title"><Sparkles size={17} style={{ verticalAlign: -3, marginRight: 6 }} /><BlurText text={`Что нового в v${getChangelog(appVersion)!.version}`} delay={60} /></div>
             <div className="modal-text" style={{ marginBottom: 8 }}>{getChangelog(appVersion)!.title}</div>
             <ul className="whatsnew-list">
               {getChangelog(appVersion)!.items.map((item) => (

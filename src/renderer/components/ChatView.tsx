@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { Attachment, ChatSession, PipelineKind, ReasoningEffort, TokenUsage } from '../types';
 import { MAX_ATTACHMENTS_PER_MESSAGE, filesToAttachments } from '../lib/attachments';
 import { REASONING_EFFORT_OPTIONS, normalizeReasoningEffort } from '../lib/reasoning';
+import BlurText from './reactbits/BlurText';
 import EyeIndicator, { EyePhase } from './EyeIndicator';
 import Markdown from './Markdown';
 import { copyTextToClipboard } from '../lib/clipboard';
@@ -621,7 +622,7 @@ export default function ChatView(props: {
             <>
               {(compareResults || []).length === 0 ? (
                 <div className="chat-empty">
-                  <div className="hello" style={{ fontSize: 30 }}>Сравнение моделей A/B</div>
+                  <div className="hello" style={{ fontSize: 30 }}><BlurText text="Сравнение моделей A/B" delay={70} /></div>
                   <div className="hello-sub">Задай один вопрос ниже — выбранная модель и модель B ответят параллельно. Лучший ответ можно отправить в обычный чат.</div>
                 </div>
               ) : (
@@ -638,7 +639,7 @@ export default function ChatView(props: {
             </>
           ) : !session || session.messages.length === 0 ? (
             <div className="chat-empty">
-              <div className="hello">Чем могу помочь?</div>
+              <div className="hello"><BlurText text="Чем могу помочь?" delay={80} /></div>
               <div className="hello-sub">Начни диалог. Режим Build/Plan можно переключать у кнопки отправки — история этого чата сохранится.</div>
               {noKey && (
                 <div className="inline-note warn" style={{ marginBottom: 18, maxWidth: 620 }}>
