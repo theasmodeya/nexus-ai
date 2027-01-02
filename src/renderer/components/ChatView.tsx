@@ -854,6 +854,13 @@ export default function ChatView(props: {
               )}
             </div>
           </div>
+          {input.length > 0 && (
+            <div className="composer-char-count">
+              <span>{input.length} симв.</span>
+              <span>·</span>
+              <span>{input.trim().split(/\s+/).filter(Boolean).length} слов</span>
+            </div>
+          )}
           {voiceError && (
             <div className="composer-hint focused">
               <span className="voice-error-text"><Mic size={13} style={{ verticalAlign: -2, marginRight: 4 }} />{voiceError}</span>

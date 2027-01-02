@@ -702,12 +702,6 @@ export default function App() {
           </div>
         </div>
         <div id="nexus-topbar-chat-slot" className="topbar-chat-slot" />
-        <div className="topbar-right">
-          <button className={`icon-btn ${zenMode ? 'active' : ''}`} title="Zen-режим: скрыть панели" onClick={() => setZenMode((v) => !v)} style={{ fontSize: 11, fontWeight: 800 }}>ZEN</button>
-          <button className={`icon-btn ${page === 'settings' ? 'active' : ''}`} title="Настройки" onClick={() => setPage(page === 'settings' ? 'main' : 'settings')}><Settings size={17} /></button>
-        </div>
-      </div>
-
       {page === 'main' && !zenMode && (
         <div className="top-sessions-bar">
           <button className="icon-btn top-sessions-icon" title={effectiveCollapsed ? 'Показать панель' : 'Скрыть панель'} onClick={() => { setSidebarCollapsed(v => !v); }}>
@@ -771,6 +765,13 @@ export default function App() {
           <button className="icon-btn top-sessions-icon top-sessions-plus" title={mode === 'chat' ? 'Новый чат' : 'Новая задача'} onClick={newSession}>+</button>
         </div>
       )}
+
+
+        <div className="topbar-right">
+          <button className={`icon-btn ${zenMode ? 'active' : ''}`} title="Zen-режим: скрыть панели" onClick={() => setZenMode((v) => !v)} style={{ fontSize: 11, fontWeight: 800 }}>ZEN</button>
+          <button className={`icon-btn ${page === 'settings' ? 'active' : ''}`} title="Настройки" onClick={() => setPage(page === 'settings' ? 'main' : 'settings')}><Settings size={17} /></button>
+        </div>
+      </div>
 
       <div className="workspace">
         <aside className={`sidebar ${effectiveCollapsed ? 'collapsed' : ''}`} style={{ width: effectiveCollapsed ? 52 : sidebarWidth, minWidth: effectiveCollapsed ? 52 : sidebarWidth }}>
