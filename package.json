@@ -1,6 +1,6 @@
 {
     "name": "onix-ai",
-    "version": "0.5.58",
+    "version": "0.5.59",
     "private": true,
     "description": "Onix - multi-agent AI desktop app",
     "main": "dist-electron/main/main.js",
